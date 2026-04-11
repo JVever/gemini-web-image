@@ -1,0 +1,54 @@
+{
+  "name": "gemini-image-gen",
+  "url": "https://gemini.google.com/image-gen",
+  "signInSelectors": [
+    "button:has-text(\"登录\")",
+    "a:has-text(\"登录\")",
+    "button:has-text(\"Sign in\")",
+    "a:has-text(\"Sign in\")",
+    "text=/Sign in/i",
+    "text=/登录/"
+  ],
+  "dismissSelectors": [
+    "button:has-text(\"Got it\")",
+    "button:has-text(\"Close\")",
+    "[aria-label=\"Close\"]",
+    "[data-test-id=\"close-button\"]"
+  ],
+  "promptInputSelectors": [
+    "textarea",
+    "[contenteditable=\"true\"][role=\"textbox\"]",
+    "[contenteditable=\"true\"]"
+  ],
+  "generateButtonSelectors": [
+    "button:has-text(\"Create\")",
+    "button:has-text(\"Generate\")",
+    "button:has-text(\"Run\")",
+    "button:has-text(\"Submit\")"
+  ],
+  "fullSizeDownloadButtonSelectors": [
+    ".cdk-overlay-container button[data-test-id=\"download-generated-image-button\"]",
+    ".cdk-overlay-container button[aria-label*=\"下载完整尺寸的图片\"]",
+    ".cdk-overlay-container button[mattooltip*=\"下载完整尺寸的图片\"]",
+    ".cdk-overlay-container button[aria-label*=\"download full size\" i]",
+    "button[data-test-id=\"download-generated-image-button\"]",
+    "button[aria-label*=\"下载完整尺寸的图片\"]",
+    "button[mattooltip*=\"下载完整尺寸的图片\"]",
+    "button[aria-label*=\"download full size\" i]"
+  ],
+  "fullSizeCloseSelectors": [
+    "button[aria-label=\"关闭\"]",
+    "button.arrow-back-button",
+    "button[data-test-id=\"close-button\"]"
+  ],
+  "requireFullSizeDownload": true,
+  "fullSizeDownloadTimeoutMs": 60000,
+  "resultImageSelectors": [
+    "img[src^=\"blob:\"]",
+    "img[src^=\"data:image/\"]",
+    "img[src*=\"googleusercontent.com\"]",
+    "img[alt*=\"Generated\" i]",
+    "img[alt*=\"Create\" i]"
+  ],
+  "minimumImageSize": 200
+}

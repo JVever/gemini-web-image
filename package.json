@@ -1,0 +1,41 @@
+{
+  "name": "gemini-web-image-cli",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "description": "CLI wrapper for Gemini web image generation using a dedicated Chrome profile.",
+  "preferGlobal": true,
+  "bin": {
+    "gemini-web-image": "./bin/gemini-web-image.js"
+  },
+  "files": [
+    "bin",
+    "config",
+    "docs",
+    "scripts",
+    "src",
+    "README.md"
+  ],
+  "scripts": {
+    "test": "node --test",
+    "check": "node --test && node ./bin/gemini-web-image.js --help >/dev/null && node ./bin/gemini-web-image.js --version >/dev/null",
+    "doctor": "node ./bin/gemini-web-image.js doctor --json",
+    "bootstrap:skill": "node ./scripts/bootstrap-skill.js --json",
+    "install:local": "node ./scripts/install-local.js",
+    "uninstall:local": "node ./scripts/uninstall-local.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "keywords": [
+    "gemini",
+    "playwright",
+    "cli",
+    "automation",
+    "image-generation"
+  ],
+  "license": "MIT",
+  "dependencies": {
+    "playwright-core": "^1.54.2"
+  }
+}

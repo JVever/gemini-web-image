@@ -1,0 +1,29 @@
+import { chromium } from "playwright-core";
+import { ensureDir } from "./files.js";
+
+export async function launchBrowser(config, overrides = {}) {
+  await ensureDir(config.runtimeRoot);
+  await ensureDir(config.profileDir);
+  await ensureDir(config.artifactsDir);
+  await ensureDir(config.downloadsDir);
+  await ensureDir(config.screenshotsDir);
+
+  const context = await chromium.launchPersistentContext(config.profileDir, {
+    executablePath: config.chromePath,
+    headless: overrides.headless ?? config.headless,
+    acceptDownloads: true,
+    downloadsPath: config.downloadsDir,
+    viewport: { width: 1440, height: 1080 },
+    args: [
+      "--disable-blink-features=AutomationControlled",
+      "--disable-features=Translate",
+      "--start-maximized",
+    ],
+  });
+
+  const page = context.pages()[0] ?? (await context.newPage());
+  page.setDefaultTimeout(15000);
+  page.setDefaultNavigationTimeout(30000);
+
+  return { context, page };
+}
