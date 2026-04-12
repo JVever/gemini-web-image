@@ -3,9 +3,13 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
+import fs from "node:fs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const projectRoot = path.resolve(__dirname, "..");
+const packageJson = JSON.parse(fs.readFileSync(path.join(projectRoot, "package.json"), "utf8"));
+const packageName = packageJson.name;
+const packageNamesToRemove = [...new Set(["gemini-web-image-cli", packageName])];
 
 function run(command, args, options = {}) {
   const result = spawnSync(command, args, {
@@ -30,14 +34,17 @@ function getGlobalCommandPath() {
     : path.join(prefix, "bin", "gemini-web-image");
 }
 
-try {
-  run("npm", ["uninstall", "-g", "gemini-web-image-cli"]);
-} catch {
-  // Ignore the first install case.
+for (const removablePackage of packageNamesToRemove) {
+  try {
+    run("npm", ["uninstall", "-g", removablePackage]);
+  } catch {
+    // Ignore the first install case.
+  }
 }
 
 run("npm", ["install", "-g", projectRoot]);
 
 console.log("");
-console.log(`Installed gemini-web-image globally from ${projectRoot}.`);
+console.log(`Optional global install completed for ${packageName} from ${projectRoot}.`);
 console.log(`Expected command path: ${getGlobalCommandPath()}`);
+console.log("Repository-local usage remains the default. Use this only when you want the global `gemini-web-image` alias.");

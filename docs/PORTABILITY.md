@@ -2,25 +2,36 @@
 
 ## Goal
 
-Make `gemini-web-image` behave predictably on:
+Make `gemini-web-image` predictable when the GitHub repository is used on:
 
 - your other computers
 - a temporary shared computer
 - an AI workstation that can only run shell commands
 
+## Distribution Rule
+
+The official way to share this project is:
+
+1. share the GitHub repository
+2. clone it on the target machine
+3. run the repo-local bootstrap flow
+
+This project is not designed around npm package distribution.
+
 ## What Must Travel
 
-The project has two separate pieces:
+There are two separate layers:
 
-1. Repository code
-2. Runtime state
+1. repository code
+2. runtime state
 
 Repository code includes:
 
+- skill files
 - CLI source
 - Gemini site selectors
-- install scripts
 - tests
+- docs and governance files
 
 Runtime state includes:
 
@@ -44,9 +55,8 @@ Steps:
 
 1. Clone the repo
 2. Run `npm install`
-3. Run `npm run install:local`
-4. Run `gemini-web-image doctor --json`
-5. Run `gemini-web-image login`
+3. Run `npm run bootstrap:skill`
+4. Run `node ./bin/gemini-web-image.js login` if `loggedIn` is `false`
 
 ### Mode B: Portable runtime setup
 
@@ -59,8 +69,8 @@ Best for:
 Use a dedicated runtime dir:
 
 ```bash
-gemini-web-image login --runtime-dir /abs/path/to/gemini-runtime
-gemini-web-image gen --runtime-dir /abs/path/to/gemini-runtime --prompt "..." --out /abs/path/to/outputs --json
+node ./bin/gemini-web-image.js login --runtime-dir /abs/path/to/gemini-runtime
+node ./bin/gemini-web-image.js gen --runtime-dir /abs/path/to/gemini-runtime --prompt "..." --out /abs/path/to/outputs --json
 ```
 
 This keeps the following in one place:
@@ -72,19 +82,19 @@ This keeps the following in one place:
 
 ## What Still Needs Per-Machine Work
 
-Even after portability improvements, these steps are still machine-specific:
+These steps remain machine-specific:
 
 - install Node.js 20+
 - ensure a Chromium-based browser is available
 - run `npm install`
-- run `npm run install:local`
-- run `gemini-web-image login`
+- run `npm run bootstrap:skill`
+- run `login` when the dedicated profile is not yet authenticated
 
-The last step matters because Google login state is not something you should assume can be copied safely across unrelated machines.
+Google login state should not be treated as a portable asset that will safely survive arbitrary machine moves.
 
 ## Browser Detection
 
-The CLI now tries to auto-detect common browser locations for:
+The CLI tries to auto-detect:
 
 - Google Chrome
 - Chromium
@@ -94,15 +104,8 @@ The CLI now tries to auto-detect common browser locations for:
 If detection fails, pass:
 
 ```bash
-gemini-web-image doctor --chrome-path /absolute/path/to/browser --json
+node ./bin/gemini-web-image.js doctor --chrome-path /absolute/path/to/browser --json
 ```
-
-## What To Avoid
-
-- Do not reuse your everyday browser profile
-- Do not assume a profile copied from macOS will work on Windows or Linux
-- Do not assume a copied Google login state will remain valid
-- Do not store personal runtime data in the repository itself
 
 ## Shared Computer Checklist
 
@@ -111,18 +114,20 @@ If you must use another person's computer:
 1. Clone the repo somewhere disposable
 2. Use a dedicated `--runtime-dir`
 3. Run `login`
-4. Do your generation work
+4. Finish generation work
 5. Log out if needed
 6. Delete the runtime dir
-7. Optionally uninstall the global CLI
+7. Optionally run `npm run uninstall:local` if you had installed the global alias
 
-## Remaining Gaps
+## Support Matrix
 
-The project is now easier to move, but it is still not a zero-dependency standalone app.
+- macOS: official target
+- Linux: best-effort
+- Windows: best-effort
 
-If you want even easier distribution later, the next upgrades would be:
+## What To Avoid
 
-- publish to npm instead of repo-local install only
-- ship a standalone binary wrapper
-- add a guided first-run setup command
-- add profile export/import tooling with strong warnings
+- do not reuse your everyday browser profile
+- do not assume a profile copied from macOS will work on Windows or Linux
+- do not assume a copied Google login state will remain valid
+- do not store personal runtime data in the repository

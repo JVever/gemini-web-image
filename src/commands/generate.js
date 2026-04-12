@@ -34,7 +34,7 @@ export async function runGenerate(options = {}) {
     if (!loggedIn) {
       throw new CliError(
         "LOGIN_REQUIRED",
-        "Gemini login is required. Run `gemini-web-image login` first.",
+        "Gemini login is required. Run `node ./bin/gemini-web-image.js login` first.",
         { exitCode: 2 },
       );
     }

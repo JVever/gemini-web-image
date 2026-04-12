@@ -2,72 +2,80 @@
 
 ## Recommendation
 
-Use this project as a CLI-first tool, not as a skill-first tool.
+Use this repository as a skill-first, GitHub-first project.
 
-Why:
-
-- A CLI can be called by any AI system that can run shell commands.
-- A skill is provider-specific glue and should remain a thin wrapper around the CLI.
-- The CLI already owns the hard parts: Chrome profile management, login reuse, Gemini page automation, image persistence, and JSON output.
+The stable entrypoint for AI systems is the checked-out repository itself. The local CLI is the implementation layer behind the skill, not the product boundary.
 
 Recommended architecture:
 
 ```text
 Any AI / Agent / Workflow
-  -> shell command
-  -> gemini-web-image CLI
+  -> GitHub checkout of this repository
+  -> repo-local command: node ./bin/gemini-web-image.js
   -> Gemini web page
 ```
 
-Optional later:
+Optional later on one specific machine:
 
 ```text
-Codex skill / Claude command / Cursor task
-  -> gemini-web-image CLI
+Global shell alias
+  -> gemini-web-image
+  -> same local CLI implementation
 ```
 
-## Install Locally
+## Install From GitHub
 
 From the project root:
 
 ```bash
 npm install
-npm run install:local
+npm run bootstrap:skill
 ```
 
-This installs the local package into the global npm location and makes `gemini-web-image` available on your PATH.
+Default command:
+
+```bash
+node ./bin/gemini-web-image.js
+```
+
+Optional global alias:
+
+```bash
+npm run install:local
+```
 
 ## Commands
 
 ```bash
-gemini-web-image login
-gemini-web-image doctor --json
-gemini-web-image status --json
-gemini-web-image gen --prompt "..." --out ./outputs --json
+node ./bin/gemini-web-image.js doctor --json
+node ./bin/gemini-web-image.js login
+node ./bin/gemini-web-image.js gen --prompt "..." --out ./outputs --json
 ```
 
 Useful overrides on fresh machines:
 
 ```bash
-gemini-web-image doctor --runtime-dir /abs/runtime --json
-gemini-web-image doctor --chrome-path /abs/path/to/browser --json
+node ./bin/gemini-web-image.js doctor --runtime-dir /abs/runtime --json
+node ./bin/gemini-web-image.js doctor --chrome-path /abs/path/to/browser --json
 ```
 
 ## Agent Contract
 
 For AI usage:
 
-- Prefer `--json` for `doctor`, `status`, and `gen`
-- Treat `login` as a human-in-the-loop command
-- Assume `stdout` is machine-readable JSON when `--json` is passed
-- Treat non-zero exit codes as command failure
+- prefer `--json` for `doctor`, `status`, and `gen`
+- treat `login` as a human-in-the-loop command
+- treat non-zero exit codes as failures
+- prefer the repo-local command unless the user explicitly wants the global alias
 
 ## Typical Flow
 
-1. Run `gemini-web-image doctor --json`
-2. If `loggedIn` is `false`, run `gemini-web-image login`
-3. Ask the user to finish login in the dedicated Chrome window and press Enter
-4. Run `gemini-web-image gen --prompt "..." --out <dir> --json`
+1. Run `npm install`
+2. Run `npm run bootstrap:skill`
+3. Read the returned `doctor` payload
+4. If `loggedIn` is `false`, run `node ./bin/gemini-web-image.js login`
+5. After the user finishes login, rerun `doctor --json`
+6. Only when `readyForGeneration` is `true`, run `gen`
 
 ## JSON Shapes
 
@@ -83,6 +91,7 @@ For AI usage:
   "downloadsDir": "/Users/you/.gemini-web-image/downloads",
   "loggedIn": true,
   "readyForGeneration": true,
+  "preferredCommand": "node ./bin/gemini-web-image.js",
   "currentUrl": "https://gemini.google.com/image-gen"
 }
 ```
@@ -119,8 +128,7 @@ For AI usage:
 
 ## Operational Notes
 
-- This tool uses a dedicated Chrome profile, separate from your normal browser profile.
-- Once `login` succeeds, later `doctor` and `gen` runs reuse that login automatically.
-- If another process is still using the dedicated profile, Chrome may reject a new launch until the old process exits.
-- Each machine should usually run its own `login`; copying the repo does not copy a reliable login state.
-- If Gemini changes its DOM, update `config/gemini.site.json` first before changing core command logic.
+- this tool uses a dedicated browser profile, separate from normal browsing
+- each machine should usually run its own `login`
+- if Gemini changes its DOM, update `config/gemini.site.json` before rewriting the command flow
+- macOS is the only officially supported platform; other platforms are best-effort

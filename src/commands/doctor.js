@@ -3,25 +3,32 @@ import { launchBrowser } from "../lib/browser.js";
 import { detectLoginState, gotoImagePage } from "../lib/gemini-site.js";
 
 export function buildDoctorGuidance(loggedIn) {
-  const preferredCommand = "gemini-web-image";
   const localCommand = "node ./bin/gemini-web-image.js";
+  const preferredCommand = localCommand;
+  const globalCommand = "gemini-web-image";
   const examples = {
     doctor: `${preferredCommand} doctor --json`,
     login: `${preferredCommand} login`,
     generate: `${preferredCommand} gen --prompt "..." --out ./outputs --json`,
+    globalDoctor: `${globalCommand} doctor --json`,
+    globalLogin: `${globalCommand} login`,
+    globalGenerate: `${globalCommand} gen --prompt "..." --out ./outputs --json`,
   };
 
   return {
     preferredCommand,
     localCommand,
+    globalCommand,
     examples,
     nextSteps: loggedIn
       ? [
           `Run \`${examples.generate}\` to generate an image.`,
+          `Optional: run \`npm run install:local\` if you want the global \`${globalCommand}\` alias on this machine.`,
         ]
       : [
           `Run \`${examples.login}\` to create or refresh the dedicated Gemini login.`,
           `After login completes, rerun \`${examples.doctor}\` and continue only when \`readyForGeneration\` is true.`,
+          `Optional: run \`npm run install:local\` if you want the global \`${globalCommand}\` alias on this machine.`,
         ],
   };
 }
@@ -55,7 +62,7 @@ export async function runDoctor(options = {}) {
     result.currentUrl = page.url();
     Object.assign(result, buildDoctorGuidance(result.loggedIn));
     if (!result.loggedIn) {
-      result.message = "Login not detected in the dedicated Gemini profile. Run `gemini-web-image login` first.";
+      result.message = "Login not detected in the dedicated Gemini profile. Run `node ./bin/gemini-web-image.js login` first.";
     }
     return result;
   } finally {

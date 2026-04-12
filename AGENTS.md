@@ -1,33 +1,30 @@
 # AGENTS
 
-If you are an AI agent opening this repository for the first time, treat this project as a skill-first repository.
+If you are an AI agent opening this repository for the first time, treat this project as a skill-first GitHub repository.
 
 ## What This Repo Is
 
 - User-facing artifact: the `gemini-web-image` skill
-- Internal implementation: the local `gemini-web-image` CLI
-- Primary goal: generate Gemini web images with a dedicated reusable browser login
+- Implementation layer: the repo-local `gemini-web-image` CLI
+- Official distribution: GitHub repository checkout
+- Officially supported platform: macOS
 
 ## First-Run Bootstrap
 
 From the repository root, run:
 
 ```bash
+npm install
 npm run bootstrap:skill
 ```
 
-Or, if you need the raw machine-readable form:
+The default command is:
 
 ```bash
-node ./scripts/bootstrap-skill.js --json
+node ./bin/gemini-web-image.js
 ```
 
-This will:
-
-1. install local dependencies
-2. install the local CLI globally
-3. run `gemini-web-image doctor --json`
-4. tell you the next step
+`npm run install:local` is optional. Use it only when you explicitly want the global `gemini-web-image` alias on that machine.
 
 ## Expected Flow
 
@@ -36,30 +33,32 @@ This will:
 3. If `loggedIn` is `false`, run:
 
 ```bash
-gemini-web-image login
+node ./bin/gemini-web-image.js login
 ```
 
-4. After the user finishes login in the browser, rerun:
+4. After the user finishes login in the dedicated Chrome window, rerun:
 
 ```bash
-gemini-web-image doctor --json
+node ./bin/gemini-web-image.js doctor --json
 ```
 
 5. Only when `readyForGeneration` is `true`, run:
 
 ```bash
-gemini-web-image gen --prompt "..." --out ./outputs --json
+node ./bin/gemini-web-image.js gen --prompt "..." --out ./outputs --json
 ```
 
 ## Important Rules
 
 - Do not reimplement browser automation outside the CLI unless you are fixing the CLI itself.
-- Prefer the installed command `gemini-web-image`.
+- Prefer the repo-local command over a global command.
 - Use `doctor --json` before assuming the environment is ready.
 - On a new machine, assume login must be done again.
+- Do not describe Linux or Windows as fully supported; they are best-effort only.
 
 ## Where To Read Next
 
 - `skills/gemini-web-image/SKILL.md`
 - `skills/gemini-web-image/references/cli-runbook.md`
 - `docs/PORTABILITY.md`
+- `docs/MAINTAINING.md`

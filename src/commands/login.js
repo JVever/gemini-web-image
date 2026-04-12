@@ -27,7 +27,7 @@ export async function runLogin(options = {}) {
       url: page.url(),
       message: loggedIn
         ? "Login confirmed and persisted in the dedicated Chrome profile."
-        : "Login was not detected. Re-run `gemini-web-image login` after completing login in the browser.",
+        : "Login was not detected. Re-run `node ./bin/gemini-web-image.js login` after completing login in the browser.",
     };
   } finally {
     await context.close();

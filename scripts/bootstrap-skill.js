@@ -7,6 +7,8 @@ import { spawnSync } from "node:child_process";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const projectRoot = path.resolve(__dirname, "..");
 const wantsJson = process.argv.includes("--json");
+const localCommand = "node ./bin/gemini-web-image.js";
+const optionalGlobalInstallCommand = "npm run install:local";
 
 function run(command, args, options = {}) {
   const result = spawnSync(command, args, {
@@ -40,19 +42,33 @@ function print(payload) {
 }
 
 try {
-  run("npm", ["install"]);
-  run("npm", ["run", "install:local"]);
+  const installWasSkipped = process.env.GEMINI_WEB_IMAGE_SKIP_NPM_INSTALL === "1";
+  if (!installWasSkipped) {
+    run("npm", ["install"]);
+  }
 
   const doctorRaw = run("node", ["./bin/gemini-web-image.js", "doctor", "--json"], { capture: true });
   const doctor = JSON.parse(doctorRaw);
+  const steps = [
+    installWasSkipped
+      ? "Skipped `npm install` because `GEMINI_WEB_IMAGE_SKIP_NPM_INSTALL=1` was set."
+      : "Installed local dependencies with `npm install`.",
+    `Use \`${localCommand}\` as the default command from this repository checkout.`,
+    ...(doctor.nextSteps || []),
+    `Optional: run \`${optionalGlobalInstallCommand}\` if you want the global \`gemini-web-image\` alias on this machine.`,
+  ];
   const payload = {
     success: true,
     projectRoot,
-    preferredCommand: doctor.preferredCommand || "gemini-web-image",
+    preferredCommand: doctor.preferredCommand || localCommand,
+    localCommand,
+    optionalGlobalInstallCommand,
+    installMode: "repo-local",
+    dependenciesInstalled: !installWasSkipped,
     doctor,
-    steps: doctor.nextSteps || [],
+    steps: [...new Set(steps)],
     message: doctor.readyForGeneration
-      ? "Skill bootstrap completed. The machine is ready for Gemini image generation."
+      ? "Skill bootstrap completed. The repository checkout is ready for Gemini image generation."
       : "Skill bootstrap completed, but Gemini login still needs to be finished on this machine.",
   };
 
@@ -62,7 +78,7 @@ try {
     success: false,
     projectRoot,
     message: error?.message || String(error),
-    hint: "Run `npm install` first, then `npm run install:local`, and inspect `gemini-web-image doctor --json`.",
+    hint: "Run `npm install`, then inspect `node ./bin/gemini-web-image.js doctor --json`. Use `npm run install:local` only if you want a global alias.",
   };
   print(payload);
   process.exitCode = 1;

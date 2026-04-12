@@ -16,7 +16,7 @@ function printHelp() {
   printHuman([
     `gemini-web-image v${cliVersion}`,
     "",
-    "A universal CLI wrapper around Gemini web image generation.",
+    "Repository-local CLI for the gemini-web-image GitHub skill.",
     "For AI/agent usage, prefer `--json` on `doctor`, `status`, and `gen`.",
     "",
     "Commands:",

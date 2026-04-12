@@ -2,18 +2,18 @@
 
 ## Tool Location
 
-- Preferred command: `gemini-web-image`
-- Installed path: machine-specific; verify with `command -v gemini-web-image`
+- Preferred command: `node ./bin/gemini-web-image.js`
+- Optional global alias: `gemini-web-image`
 - Source repo: the current checked-out repository root
 
 ## One-Time Login
 
 ```bash
 npm install
-npm run install:local
-gemini-web-image doctor --json
-gemini-web-image login
-gemini-web-image doctor --json
+npm run bootstrap:skill
+node ./bin/gemini-web-image.js doctor --json
+node ./bin/gemini-web-image.js login
+node ./bin/gemini-web-image.js doctor --json
 ```
 
 Expected rule:
@@ -25,7 +25,7 @@ Expected rule:
 ## Generation
 
 ```bash
-gemini-web-image gen --prompt "..." --out /absolute/output/dir --json
+node ./bin/gemini-web-image.js gen --prompt "..." --out /absolute/output/dir --json
 ```
 
 If the prompt already exists in a file, prefer reading the file and passing the real prompt instead of rewriting it.
@@ -33,8 +33,8 @@ If the prompt already exists in a file, prefer reading the file and passing the 
 Useful portability overrides:
 
 ```bash
-gemini-web-image doctor --runtime-dir /abs/runtime --json
-gemini-web-image doctor --chrome-path /abs/path/to/browser --json
+node ./bin/gemini-web-image.js doctor --runtime-dir /abs/runtime --json
+node ./bin/gemini-web-image.js doctor --chrome-path /abs/path/to/browser --json
 ```
 
 ## Success JSON
@@ -66,7 +66,7 @@ Typical `gen --json` result:
 }
 ```
 
-`captureMethod` may also be `locator-screenshot` when Gemini exposes generated images as `blob:` resources.
+`captureMethod` is expected to be `page-download` on the preferred full-size export path.
 
 ## Common Failure Patterns
 
@@ -90,7 +90,7 @@ Symptom:
 
 Fix:
 
-- run `gemini-web-image login`
+- run `node ./bin/gemini-web-image.js login`
 - complete login in the dedicated Chrome window
 - rerun `doctor --json`
 
@@ -106,8 +106,8 @@ Fix:
 - ensure Node 20+ is installed
 - ensure a Chromium-based browser is installed
 - rerun `npm install`
-- rerun `npm run install:local`
-- run `gemini-web-image login`
+- rerun `npm run bootstrap:skill`
+- run `node ./bin/gemini-web-image.js login`
 
 ### Timeout
 

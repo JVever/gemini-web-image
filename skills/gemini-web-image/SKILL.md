@@ -7,15 +7,15 @@ description: Use the local `gemini-web-image` CLI to generate images through the
 
 ## Core Rule
 
-This skill is a thin wrapper around the local `gemini-web-image` CLI.
+This skill is a thin wrapper around the repo-local `gemini-web-image` CLI.
 
 Do not reimplement browser automation inside the skill.
 Always prefer the CLI.
 
 ## Tool Identity
 
-- Preferred command: `gemini-web-image`
-- Installed path: machine-specific; prefer `command -v gemini-web-image`
+- Preferred command: `node ./bin/gemini-web-image.js`
+- Optional global alias: `gemini-web-image`
 - Source project: the current checked-out repository root
 
 Read `references/cli-runbook.md` when you need exact command examples, JSON shapes, or troubleshooting steps.
@@ -50,32 +50,33 @@ npm run bootstrap:skill
 
 Then inspect the returned `doctor` result and continue from there.
 
-If the local CLI is already installed, run:
+After bootstrap, the default commands are:
 
 ```bash
-gemini-web-image --version
-gemini-web-image doctor --json
+node ./bin/gemini-web-image.js --version
+node ./bin/gemini-web-image.js doctor --json
 ```
 
 Rules:
 
-- always confirm the CLI exists before assuming it is callable
+- always confirm the repo-local CLI exists before assuming it is callable
 - prefer `doctor --json` for machine-readable status
 - if `loggedIn` is `true`, go directly to generation
+- only use the global alias if the user explicitly installed it on that machine
 
 ### 2. Login Gate
 
 If `doctor --json` reports `loggedIn: false`, run:
 
 ```bash
-gemini-web-image login
+node ./bin/gemini-web-image.js login
 ```
 
 Then:
 
 - tell the user to finish login in the dedicated Chrome window
 - wait for the user to press Enter in the terminal
-- rerun `gemini-web-image doctor --json`
+- rerun `node ./bin/gemini-web-image.js doctor --json`
 - only continue when `readyForGeneration` is `true`
 
 ### 3. Generate
@@ -83,7 +84,7 @@ Then:
 Run:
 
 ```bash
-gemini-web-image gen --prompt "..." --out "<dir>" --json
+node ./bin/gemini-web-image.js gen --prompt "..." --out "<dir>" --json
 ```
 
 Generation rules:
@@ -101,6 +102,7 @@ If generation fails:
 - login required: rerun `login`, then `doctor`
 - timeout: retry once with a longer `--timeout-ms`
 - element not found: inspect `config/gemini.site.json` in the current repository
+- on macOS, treat the current repo as the canonical support target; other OSes are best-effort
 
 ## Output Contract
 
@@ -123,7 +125,7 @@ Common success fields:
 - this CLI uses a dedicated Chrome profile, not the user's normal browsing profile
 - login persists after a successful `login` flow
 - later `doctor` and `gen` calls reuse the saved login automatically
-- Gemini may expose generated images as `blob:` resources; the CLI already handles this with a screenshot fallback
+- full-size viewer download is the preferred export path; screenshot fallback is only a lower-level safety net
 
 ## Prompt Handling
 

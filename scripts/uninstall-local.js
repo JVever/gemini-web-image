@@ -1,6 +1,15 @@
 #!/usr/bin/env node
 
 import { spawnSync } from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const projectRoot = path.resolve(__dirname, "..");
+const packageJson = JSON.parse(fs.readFileSync(path.join(projectRoot, "package.json"), "utf8"));
+const packageName = packageJson.name;
+const packageNamesToRemove = [...new Set(["gemini-web-image-cli", packageName])];
 
 function run(command, args) {
   const result = spawnSync(command, args, {
@@ -14,10 +23,12 @@ function run(command, args) {
   }
 }
 
-try {
-  run("npm", ["uninstall", "-g", "gemini-web-image-cli"]);
-} catch {
-  // Ignore if the package was not installed globally.
+for (const removablePackage of packageNamesToRemove) {
+  try {
+    run("npm", ["uninstall", "-g", removablePackage]);
+  } catch {
+    // Ignore if the package was not installed globally.
+  }
 }
 
-console.log("Uninstalled gemini-web-image-cli from the global npm location.");
+console.log("Removed the optional global gemini-web-image installation from the npm global location.");
