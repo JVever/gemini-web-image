@@ -1,0 +1,80 @@
+{
+  "name": "chatgpt-web-image",
+  "url": "https://chatgpt.com/",
+  "promptTemplates": [
+    "Please generate a single image: {prompt}",
+    "Create one image based on the following description: {prompt}",
+    "Generate an image for me: {prompt}",
+    "I'd like one image of the following: {prompt}",
+    "Make a single picture of: {prompt}",
+    "Render an image showing: {prompt}",
+    "Produce one image with this description: {prompt}",
+    "Visualize the following as a single image: {prompt}",
+    "Use your image tool to draw one image: {prompt}",
+    "Output a single image illustrating: {prompt}"
+  ],
+  "signInSelectors": [
+    "[data-testid=\"login-button\"]",
+    "[data-testid=\"signup-button\"]",
+    "a:has-text(\"Log in\")",
+    "button:has-text(\"Log in\")",
+    "a:has-text(\"Sign up\")",
+    "a[href*=\"auth.openai.com\"]",
+    "a[href*=\"/auth/login\"]"
+  ],
+  "dismissSelectors": [
+    "button:has-text(\"Stay logged out\")",
+    "button:has-text(\"Got it\")",
+    "button:has-text(\"Maybe later\")",
+    "button:has-text(\"Skip\")",
+    "button:has-text(\"Close\")",
+    "[data-testid=\"modal-close-button\"]",
+    "button[aria-label=\"Close\"]"
+  ],
+  "promptInputSelectors": [
+    "textarea#prompt-textarea",
+    "div#prompt-textarea[contenteditable=\"true\"]",
+    "div[contenteditable=\"true\"][data-id=\"root\"]",
+    "div[contenteditable=\"true\"][role=\"textbox\"]",
+    "textarea[data-testid=\"prompt-textarea\"]",
+    "textarea[placeholder*=\"Message\" i]",
+    "textarea[placeholder*=\"Send a message\" i]"
+  ],
+  "sendButtonSelectors": [
+    "button[data-testid=\"send-button\"]",
+    "button[data-testid=\"composer-send-button\"]",
+    "button[aria-label=\"Send prompt\"]",
+    "button[aria-label*=\"Send message\" i]",
+    "button[aria-label=\"Send\"]",
+    "form button[type=\"submit\"]:has(svg)"
+  ],
+  "stopButtonSelectors": [
+    "button[data-testid=\"stop-button\"]",
+    "button[aria-label=\"Stop generating\"]",
+    "button[aria-label*=\"Stop\" i]"
+  ],
+  "assistantMessageSelectors": [
+    "[data-message-author-role=\"assistant\"]",
+    "div[data-testid^=\"conversation-turn\"]:has([data-message-author-role=\"assistant\"])",
+    "article:has([data-message-author-role=\"assistant\"])"
+  ],
+  "resultImageSelectors": [
+    "img[src*=\"oaiusercontent.com\"]",
+    "img[src*=\"files.oaiusercontent\"]",
+    "img[src^=\"https://\"][alt]:not([src*=\"profile\"]):not([src*=\"avatar\"])",
+    "img[src^=\"blob:\"]",
+    "img[src^=\"data:image/\"]"
+  ],
+  "minimumImageSize": 256,
+  "requiredStablePolls": 3,
+  "_doc": {
+    "selectors_status": "first-pass best-guess. Verify against live chatgpt.com DOM in V1.1.",
+    "promptTemplates_purpose": "ChatGPT often replies with text only unless the prompt explicitly asks for an image. The CLI picks one template at random per generation to avoid repetitive phrasing patterns that anti-bot heuristics could flag. Each template must be semantically equivalent (request a single image) but use a distinct verb/sentence shape. Add `\"promptTemplates\": [\"{prompt}\"]` to disable wrapping entirely. Legacy single-string `promptTemplate` field is still honored as a fallback when `promptTemplates` is missing.",
+    "known_risks": [
+      "ChatGPT image generation may require Plus / Team / Enterprise plan depending on rollout phase.",
+      "Free tier may show 'Try ChatGPT Plus' modal; dismissSelectors should swallow it.",
+      "Rate limits will surface as natural-language error messages, not selector failures — generation will time out."
+    ],
+    "tested_against": "Not yet — first-pass selectors based on public DOM patterns observed up to 2026-05."
+  }
+}

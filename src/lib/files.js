@@ -40,11 +40,12 @@ export function extensionForContentType(contentType) {
   return ".bin";
 }
 
-export function buildImageFilename(prompt, index, extension, timestamp = new Date()) {
+export function buildImageFilename(prompt, index, extension, timestamp = new Date(), prefix = "web-image") {
   const stamp = timestamp.toISOString().replace(/[:.]/g, "-");
   const promptFragment = sanitizePromptFragment(prompt);
   const serial = String(index).padStart(2, "0");
-  return `gemini-${stamp}-${serial}-${promptFragment}${extension}`;
+  const safePrefix = (prefix || "web-image").toString().replace(/[^a-z0-9-]/gi, "-").toLowerCase() || "web-image";
+  return `${safePrefix}-${stamp}-${serial}-${promptFragment}${extension}`;
 }
 
 export async function writeBase64File(outputDir, filename, base64Data) {

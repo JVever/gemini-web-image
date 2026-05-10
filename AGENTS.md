@@ -4,10 +4,11 @@ If you are an AI agent opening this repository for the first time, treat this pr
 
 ## What This Repo Is
 
-- User-facing artifact: the `gemini-web-image` skill
-- Implementation layer: the repo-local `gemini-web-image` CLI
+- User-facing artifact: the `jvever-web-image` skill
+- Implementation layer: the repo-local `web-image` CLI
 - Official distribution: GitHub repository checkout
 - Officially supported platform: macOS
+- Supported providers: `chatgpt` (default), `gemini`
 
 ## First-Run Bootstrap
 
@@ -21,44 +22,58 @@ npm run bootstrap:skill
 The default command is:
 
 ```bash
-node ./bin/gemini-web-image.js
+node ./bin/web-image.js
 ```
 
-`npm run install:local` is optional. Use it only when you explicitly want the global `gemini-web-image` alias on that machine.
+`npm run install:local` is optional. Use it only when you explicitly want the global `web-image` alias on that machine.
 
 ## Expected Flow
 
 1. Run bootstrap
 2. Inspect the `doctor` result
-3. If `loggedIn` is `false`, run:
+3. **Tell the user** that a dedicated Chrome window will pop up if login is required (stderr is not visible to them mid-command)
+4. Run `gen` directly — it auto-handles first-run login:
 
 ```bash
-node ./bin/gemini-web-image.js login
+node ./bin/web-image.js gen --provider chatgpt --prompt "..." --out ./outputs --json
 ```
 
-4. After the user finishes login in the dedicated Chrome window, rerun:
+If the user is logged out, the command will:
+- pop a dedicated Chrome window (auto brought to foreground)
+- print "Login required" to stderr and wait up to 5 minutes
+- detect successful login automatically and continue
+
+If the user wants to log in without generating yet, the standalone `login` command is also available:
 
 ```bash
-node ./bin/gemini-web-image.js doctor --json
-```
-
-5. Only when `readyForGeneration` is `true`, run:
-
-```bash
-node ./bin/gemini-web-image.js gen --prompt "..." --out ./outputs --json
+node ./bin/web-image.js login --provider chatgpt   # or gemini
 ```
 
 ## Important Rules
 
+- Default provider is `chatgpt`. If the user does not name a provider, do not pick another one silently.
 - Do not reimplement browser automation outside the CLI unless you are fixing the CLI itself.
 - Prefer the repo-local command over a global command.
-- Use `doctor --json` before assuming the environment is ready.
-- On a new machine, assume login must be done again.
+- Use `doctor --json` (or `doctor --all-providers --json`) before assuming the environment is ready.
+- On a new machine, assume login must be done again, separately for each provider.
+- Each provider keeps its login state in its own profile under `~/.web-image/profiles/<provider>/`.
 - Do not describe Linux or Windows as fully supported; they are best-effort only.
+
+## Migration Awareness
+
+If you see `~/.gemini-web-image/` on the host, this is a v0.x runtime. To keep the existing Gemini login:
+
+```bash
+mkdir -p ~/.web-image/profiles
+mv ~/.gemini-web-image/chrome-profile ~/.web-image/profiles/gemini
+```
+
+`doctor --json` will surface this as `legacyRuntimeRoot` with a `legacyHint` field.
 
 ## Where To Read Next
 
-- `skills/gemini-web-image/SKILL.md`
-- `skills/gemini-web-image/references/cli-runbook.md`
+- `skills/web-image/SKILL.md`
+- `skills/web-image/references/cli-runbook.md`
 - `docs/PORTABILITY.md`
 - `docs/MAINTAINING.md`
+- `VISION.md` / `ROADMAP.md`

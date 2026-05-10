@@ -17,8 +17,20 @@ test("extensionForContentType maps common image types", () => {
   assert.equal(extensionForContentType("image/webp"), ".webp");
 });
 
-test("buildImageFilename includes timestamp serial and prompt fragment", () => {
-  const timestamp = new Date("2026-04-07T10:00:00.000Z");
+test("buildImageFilename uses the default web-image prefix when none is given", () => {
+  const timestamp = new Date("2026-05-10T10:00:00.000Z");
   const filename = buildImageFilename("Hello World", 2, ".png", timestamp);
-  assert.match(filename, /^gemini-2026-04-07T10-00-00-000Z-02-hello-world\.png$/);
+  assert.match(filename, /^web-image-2026-05-10T10-00-00-000Z-02-hello-world\.png$/);
+});
+
+test("buildImageFilename embeds the provider prefix when given", () => {
+  const timestamp = new Date("2026-05-10T10:00:00.000Z");
+  assert.match(
+    buildImageFilename("Hello World", 1, ".png", timestamp, "gemini"),
+    /^gemini-2026-05-10T10-00-00-000Z-01-hello-world\.png$/,
+  );
+  assert.match(
+    buildImageFilename("Hello World", 1, ".png", timestamp, "chatgpt"),
+    /^chatgpt-2026-05-10T10-00-00-000Z-01-hello-world\.png$/,
+  );
 });

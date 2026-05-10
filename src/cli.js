@@ -1,3 +1,7 @@
+// @input:    process.argv slice; loaded provider registry
+// @output:   stdout text or JSON, plus process.exitCode
+// @rule:     新增命令 / 全局参数请同步 printHelp() 和 SKILL.md / docs。
+
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -6,37 +10,53 @@ import { runGenerate } from "./commands/generate.js";
 import { runLogin } from "./commands/login.js";
 import { normalizeError } from "./lib/errors.js";
 import { printHuman, printJson } from "./lib/output.js";
+import { listProviders, DEFAULT_PROVIDER, resolveDefaultProviderName } from "./lib/sites/registry.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const packageJsonPath = path.resolve(__dirname, "..", "package.json");
 const packageJson = JSON.parse(fs.readFileSync(packageJsonPath, "utf8"));
 const cliVersion = packageJson.version;
 
+function defaultProviderForHelp() {
+  return resolveDefaultProviderName(process.env.WEB_IMAGE_PROVIDER);
+}
+
 function printHelp() {
+  const providers = listProviders();
+  const providerLines = providers.map(
+    (provider) => `  ${provider.name.padEnd(12)} ${provider.displayName} — ${provider.defaultUrl}${provider.name === DEFAULT_PROVIDER ? "  (default)" : ""}`,
+  );
   printHuman([
-    `gemini-web-image v${cliVersion}`,
+    `web-image v${cliVersion}`,
     "",
-    "Repository-local CLI for the gemini-web-image GitHub skill.",
+    "Multi-provider web image generator (Gemini + ChatGPT).",
+    "Generates images by reusing a logged-in browser profile, not by calling APIs.",
     "For AI/agent usage, prefer `--json` on `doctor`, `status`, and `gen`.",
     "",
     "Commands:",
-    "  login                              Open Gemini in a dedicated Chrome profile and persist login",
-    "  gen --prompt \"...\" [--out dir]      Generate image(s) from Gemini web UI",
-    "  doctor [--json]                    Check Chrome, profile, and login state",
-    "  status [--json]                    Alias of doctor",
+    "  login --provider <name>            Open <provider> in a dedicated Chrome profile and persist login",
+    "  gen [--provider <name>] --prompt \"...\"   Generate image(s) via the chosen provider",
+    "  doctor [--provider <name>] [--all-providers] [--json]   Check Chrome / profile / login state",
+    "  status                              Alias of doctor",
+    "",
+    "Providers:",
+    ...providerLines,
     "",
     "Options:",
+    `  --provider, -P <name>              Provider name. Default: ${defaultProviderForHelp()} (or $WEB_IMAGE_PROVIDER)`,
+    "  --all-providers                    With doctor: report status for every registered provider",
     "  --prompt, -p <text>                Prompt text. If omitted, stdin is used when piped.",
     "  --out, -o <dir>                    Output directory. Default: ./outputs",
     "  --json                             Print JSON to stdout",
     "  --headless                         Run browser in headless mode",
     "  --headed                           Force headed mode",
     "  --timeout-ms <ms>                  Generation timeout in milliseconds",
-    "  --url <url>                        Override Gemini image page URL",
-    "  --runtime-dir <dir>                Override runtime root (~/.gemini-web-image by default)",
-    "  --profile-dir <dir>                Override dedicated Chrome profile directory",
+    "  --login-timeout-ms <ms>            How long `gen` / `login` will wait for the user to finish login (default 300000)",
+    "  --url <url>                        Override the provider entry URL",
+    "  --runtime-dir <dir>                Override runtime root (~/.web-image by default)",
+    "  --profile-dir <dir>                Override dedicated Chrome profile directory for this provider",
     "  --chrome-path <path>               Override Chrome executable path",
-    "  --site-profile <path>              Override site profile JSON",
+    "  --site-profile <path>              Override site profile JSON path",
     "  --version, -v                      Print CLI version",
   ]);
 }
@@ -57,9 +77,7 @@ async function readStdinIfAvailable() {
 }
 
 function parseArgs(argv) {
-  const options = {
-    json: false,
-  };
+  const options = { json: false };
 
   for (let index = 0; index < argv.length; index += 1) {
     const token = argv[index];
@@ -90,8 +108,20 @@ function parseArgs(argv) {
         options.out = next;
         index += 1;
         break;
+      case "--provider":
+      case "-P":
+        options.provider = next;
+        index += 1;
+        break;
+      case "--all-providers":
+        options.allProviders = true;
+        break;
       case "--timeout-ms":
         options.timeoutMs = next;
+        index += 1;
+        break;
+      case "--login-timeout-ms":
+        options.loginTimeoutMs = next;
         index += 1;
         break;
       case "--url":
@@ -139,15 +169,25 @@ function printSuccess(result, json) {
     return;
   }
 
-  if (result.images?.length) {
+  if (Array.isArray(result?.images) && result.images.length) {
+    const provider = result.provider ? `[${result.provider}] ` : "";
     printHuman([
-      "Gemini image generation succeeded.",
+      `${provider}Image generation succeeded.`,
       ...result.images.map((image) => `- ${image.path}`),
     ]);
     return;
   }
 
-  printHuman([result.message || "OK"]);
+  if (Array.isArray(result?.providers)) {
+    const lines = ["Provider readiness:"];
+    for (const item of result.providers) {
+      lines.push(`  ${item.provider.padEnd(12)} loggedIn=${item.loggedIn} ready=${item.readyForGeneration ?? false}`);
+    }
+    printHuman(lines);
+    return;
+  }
+
+  printHuman([result?.message || "OK"]);
 }
 
 function printFailure(error, json) {
@@ -217,6 +257,9 @@ export async function main(argv = []) {
     }
 
     printSuccess(result, options.json);
+    if (result && typeof result === "object" && result.success === false) {
+      process.exitCode = process.exitCode || 1;
+    }
   } catch (error) {
     const normalized = normalizeError(error);
     printFailure(normalized, options.json);

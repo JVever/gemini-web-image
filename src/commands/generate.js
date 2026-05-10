@@ -1,60 +1,61 @@
+// @input:    CLI options (prompt, out, provider, ...)
+// @output:   { success, provider, prompt, generatedAt, outputDir, images: [...] }
+// @rule:     本文件应保持 provider-agnostic；具体抓图/下载逻辑在 lib/sites/<provider>.js。
+// @rule:     未登录时不立即报错；headed 模式下交给 login-flow polling 等用户在浏览器里完成登录。
+
 import path from "node:path";
 import { loadRuntimeConfig } from "../lib/config.js";
 import { launchBrowser } from "../lib/browser.js";
-import {
-  captureFailureScreenshot,
-  detectLoginState,
-  dismissOptionalUi,
-  gotoImagePage,
-  persistImages,
-  setPrompt,
-  snapshotResultImages,
-  triggerGeneration,
-  waitForNewImages,
-} from "../lib/gemini-site.js";
 import { CliError } from "../lib/errors.js";
+import { waitForUserLogin } from "../lib/login-flow.js";
 
 export async function runGenerate(options = {}) {
   const prompt = options.prompt?.trim();
   if (!prompt) {
-    throw new CliError("PROMPT_REQUIRED", "A prompt is required for `gen`.", {
-      exitCode: 1,
-    });
+    throw new CliError("PROMPT_REQUIRED", "A prompt is required for `gen`.", { exitCode: 1 });
   }
 
   const config = await loadRuntimeConfig(options);
+  const { provider } = config;
   const outputDir = path.resolve(options.out || "outputs");
-  const { context, page } = await launchBrowser(config, {
-    headless: options.headless ?? config.headless,
-  });
+
+  const headless = options.headless ?? config.headless;
+  const { context, page } = await launchBrowser(config, { headless });
 
   try {
-    await gotoImagePage(page, config.siteProfile);
-    const loggedIn = await detectLoginState(page, config.siteProfile);
+    await provider.gotoImagePage(page, config.siteProfile);
+    let loggedIn = await provider.detectLoginState(page, config.siteProfile);
+
     if (!loggedIn) {
-      throw new CliError(
-        "LOGIN_REQUIRED",
-        "Gemini login is required. Run `node ./bin/gemini-web-image.js login` first.",
-        { exitCode: 2 },
-      );
+      if (headless) {
+        throw new CliError(
+          "LOGIN_REQUIRED",
+          `${provider.displayName} login is required and headless mode cannot prompt for it. Run \`node ./bin/web-image.js login --provider ${provider.name}\` once, then retry.`,
+          { exitCode: 2 },
+        );
+      }
+      await waitForUserLogin(provider, page, config.siteProfile, {
+        timeoutMs: Number(options.loginTimeoutMs) || 300000,
+      });
+      loggedIn = true;
     }
 
-    await dismissOptionalUi(page, config.siteProfile);
-    const beforeImages = await snapshotResultImages(page, config.siteProfile);
-    await setPrompt(page, config.siteProfile, prompt);
-    await triggerGeneration(page, config.siteProfile);
+    await provider.prepareForGeneration(page, config.siteProfile);
+    const { beforeImages } = await provider.submitPrompt(page, config.siteProfile, prompt);
 
-    const newImages = await waitForNewImages(
-      page,
-      config.siteProfile,
+    const newImages = await provider.waitForResults(page, config.siteProfile, {
       beforeImages,
-      config.timeoutMs,
-      config.pollIntervalMs,
-    );
-    const images = await persistImages(
+      timeoutMs: config.timeoutMs,
+      pollIntervalMs: config.pollIntervalMs,
+    });
+
+    const images = await provider.persistImages(
       page,
       config.siteProfile,
-      [config.downloadsDir, config.userDownloadsDir],
+      {
+        downloadDirs: [config.downloadsDir, config.userDownloadsDir],
+        downloadsDir: config.downloadsDir,
+      },
       prompt,
       newImages,
       outputDir,
@@ -62,18 +63,16 @@ export async function runGenerate(options = {}) {
 
     return {
       success: true,
+      provider: provider.name,
       prompt,
       generatedAt: new Date().toISOString(),
       outputDir,
       images,
     };
   } catch (error) {
-    const screenshot = await captureFailureScreenshot(page, config.screenshotsDir);
+    const screenshot = await provider.captureFailureScreenshot(page, config.screenshotsDir);
     if (error instanceof CliError && screenshot) {
-      error.details = {
-        ...(error.details || {}),
-        screenshot,
-      };
+      error.details = { ...(error.details || {}), screenshot };
     }
     throw error;
   } finally {

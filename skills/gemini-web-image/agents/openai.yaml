@@ -1,4 +1,0 @@
-interface:
-  display_name: "Gemini Web Image"
-  short_description: "Use Gemini webpage image generation through the local CLI, with machine bootstrap and login reuse."
-  default_prompt: "Use $gemini-web-image whenever the task explicitly asks for Gemini image generation. On a fresh machine or fresh repo checkout, bootstrap first with `npm run bootstrap:skill`, then follow the returned `doctor` guidance before running `gen`."

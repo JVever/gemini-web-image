@@ -1,6 +1,6 @@
 ---
 name: Bug report
-about: Report a reproducible bug in gemini-web-image
+about: Report a reproducible bug in web-image
 title: "[Bug] "
 labels: bug
 assignees: ""
@@ -15,6 +15,7 @@ Describe the bug clearly.
 - OS:
 - Node version:
 - Browser:
+- Provider (chatgpt | gemini | other):
 - Repository commit or branch:
 
 ## Commands
@@ -22,7 +23,8 @@ Describe the bug clearly.
 Paste the exact repo-local command you ran.
 
 ```bash
-node ./bin/gemini-web-image.js doctor --json
+node ./bin/web-image.js doctor --json
+node ./bin/web-image.js doctor --all-providers --json
 ```
 
 ## Expected Behavior

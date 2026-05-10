@@ -11,15 +11,16 @@ Recommended architecture:
 ```text
 Any AI / Agent / Workflow
   -> GitHub checkout of this repository
-  -> repo-local command: node ./bin/gemini-web-image.js
-  -> Gemini web page
+  -> repo-local command: node ./bin/web-image.js
+  -> site provider registry
+  -> ChatGPT (default) or Gemini web page
 ```
 
 Optional later on one specific machine:
 
 ```text
 Global shell alias
-  -> gemini-web-image
+  -> web-image
   -> same local CLI implementation
 ```
 
@@ -35,7 +36,7 @@ npm run bootstrap:skill
 Default command:
 
 ```bash
-node ./bin/gemini-web-image.js
+node ./bin/web-image.js
 ```
 
 Optional global alias:
@@ -47,16 +48,19 @@ npm run install:local
 ## Commands
 
 ```bash
-node ./bin/gemini-web-image.js doctor --json
-node ./bin/gemini-web-image.js login
-node ./bin/gemini-web-image.js gen --prompt "..." --out ./outputs --json
+node ./bin/web-image.js doctor --json
+node ./bin/web-image.js doctor --all-providers --json
+node ./bin/web-image.js login --provider chatgpt
+node ./bin/web-image.js login --provider gemini
+node ./bin/web-image.js gen --provider chatgpt --prompt "..." --out ./outputs --json
+node ./bin/web-image.js gen --provider gemini  --prompt "..." --out ./outputs --json
 ```
 
 Useful overrides on fresh machines:
 
 ```bash
-node ./bin/gemini-web-image.js doctor --runtime-dir /abs/runtime --json
-node ./bin/gemini-web-image.js doctor --chrome-path /abs/path/to/browser --json
+node ./bin/web-image.js doctor --runtime-dir /abs/runtime --json
+node ./bin/web-image.js doctor --chrome-path /abs/path/to/browser --json
 ```
 
 ## Agent Contract
@@ -67,14 +71,15 @@ For AI usage:
 - treat `login` as a human-in-the-loop command
 - treat non-zero exit codes as failures
 - prefer the repo-local command unless the user explicitly wants the global alias
+- if the user did not specify a provider, default to `chatgpt`; if you are unsure which is logged in, run `doctor --all-providers --json` first
 
 ## Typical Flow
 
 1. Run `npm install`
 2. Run `npm run bootstrap:skill`
 3. Read the returned `doctor` payload
-4. If `loggedIn` is `false`, run `node ./bin/gemini-web-image.js login`
-5. After the user finishes login, rerun `doctor --json`
+4. If `loggedIn` is `false` for the provider you want, run `node ./bin/web-image.js login --provider <name>`
+5. After the user finishes login, rerun `doctor --provider <name> --json`
 6. Only when `readyForGeneration` is `true`, run `gen`
 
 ## JSON Shapes
@@ -84,15 +89,39 @@ For AI usage:
 ```json
 {
   "success": true,
-  "runtimeRoot": "/Users/you/.gemini-web-image",
+  "provider": "chatgpt",
+  "providerDisplayName": "ChatGPT",
+  "runtimeRoot": "/Users/you/.web-image",
   "chromePath": "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
   "chromePathSource": "auto",
-  "profileDir": "/Users/you/.gemini-web-image/chrome-profile",
-  "downloadsDir": "/Users/you/.gemini-web-image/downloads",
+  "profileDir": "/Users/you/.web-image/profiles/chatgpt",
+  "downloadsDir": "/Users/you/.web-image/downloads/chatgpt",
   "loggedIn": true,
   "readyForGeneration": true,
-  "preferredCommand": "node ./bin/gemini-web-image.js",
-  "currentUrl": "https://gemini.google.com/image-gen"
+  "preferredCommand": "node ./bin/web-image.js",
+  "currentUrl": "https://chatgpt.com/"
+}
+```
+
+### `doctor --all-providers --json`
+
+```json
+{
+  "success": true,
+  "providers": [
+    {
+      "success": true,
+      "provider": "chatgpt",
+      "loggedIn": true,
+      "readyForGeneration": true
+    },
+    {
+      "success": true,
+      "provider": "gemini",
+      "loggedIn": false,
+      "readyForGeneration": false
+    }
+  ]
 }
 ```
 
@@ -101,34 +130,41 @@ For AI usage:
 ```json
 {
   "success": true,
+  "provider": "chatgpt",
   "prompt": "your prompt",
-  "generatedAt": "2026-04-07T00:00:00.000Z",
+  "generatedAt": "2026-05-10T00:00:00.000Z",
   "outputDir": "/abs/path/to/output",
   "images": [
     {
       "path": "/abs/path/to/output/file.png",
       "contentType": "image/png",
-      "source": "blob:https://gemini.google.com/...",
-      "width": 2816,
-      "height": 1536,
-      "captureMethod": "page-download"
+      "source": "https://files.oaiusercontent.com/...",
+      "width": 1024,
+      "height": 1024,
+      "captureMethod": "page-fetch"
     }
   ]
 }
 ```
 
+`captureMethod` values:
+
+- `page-download` — Gemini's preferred full-size export path (Playwright download event)
+- `page-fetch` — ChatGPT's in-page `fetch(image.src)` path (carries login cookies)
+- `download` / `locator-screenshot` — fallbacks
+
 ## Exit Code Expectations
 
 - `0`: success
-- `1`: invalid usage or unexpected error
-- `2`: login or environment problem
-- `3`: required Gemini page element not found
+- `1`: invalid usage, unknown provider, or unexpected error
+- `2`: login or environment problem (`LOGIN_REQUIRED`, `CHROME_NOT_FOUND`)
+- `3`: required page element not found (`ELEMENT_NOT_FOUND`)
 - `4`: generation timeout
-- `5`: image persistence failed
+- `5`: image persistence failed (`DOWNLOAD_FAILED`)
 
 ## Operational Notes
 
-- this tool uses a dedicated browser profile, separate from normal browsing
-- each machine should usually run its own `login`
-- if Gemini changes its DOM, update `config/gemini.site.json` before rewriting the command flow
-- macOS is the only officially supported platform; other platforms are best-effort
+- Each provider has its own dedicated Chrome profile, separate from normal browsing.
+- Each machine should usually run its own `login` per provider.
+- If a provider changes its DOM, update `config/sites/<provider>.json` before rewriting command flow.
+- macOS is the only officially supported platform; other platforms are best-effort.

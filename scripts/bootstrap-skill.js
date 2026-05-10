@@ -7,7 +7,7 @@ import { spawnSync } from "node:child_process";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const projectRoot = path.resolve(__dirname, "..");
 const wantsJson = process.argv.includes("--json");
-const localCommand = "node ./bin/gemini-web-image.js";
+const localCommand = "node ./bin/web-image.js";
 const optionalGlobalInstallCommand = "npm run install:local";
 
 function run(command, args, options = {}) {
@@ -42,20 +42,20 @@ function print(payload) {
 }
 
 try {
-  const installWasSkipped = process.env.GEMINI_WEB_IMAGE_SKIP_NPM_INSTALL === "1";
+  const installWasSkipped = process.env.WEB_IMAGE_SKIP_NPM_INSTALL === "1";
   if (!installWasSkipped) {
     run("npm", ["install"]);
   }
 
-  const doctorRaw = run("node", ["./bin/gemini-web-image.js", "doctor", "--json"], { capture: true });
+  const doctorRaw = run("node", ["./bin/web-image.js", "doctor", "--json"], { capture: true });
   const doctor = JSON.parse(doctorRaw);
   const steps = [
     installWasSkipped
-      ? "Skipped `npm install` because `GEMINI_WEB_IMAGE_SKIP_NPM_INSTALL=1` was set."
+      ? "Skipped `npm install` because `WEB_IMAGE_SKIP_NPM_INSTALL=1` was set."
       : "Installed local dependencies with `npm install`.",
     `Use \`${localCommand}\` as the default command from this repository checkout.`,
     ...(doctor.nextSteps || []),
-    `Optional: run \`${optionalGlobalInstallCommand}\` if you want the global \`gemini-web-image\` alias on this machine.`,
+    `Optional: run \`${optionalGlobalInstallCommand}\` if you want the global \`web-image\` alias on this machine.`,
   ];
   const payload = {
     success: true,
@@ -68,8 +68,8 @@ try {
     doctor,
     steps: [...new Set(steps)],
     message: doctor.readyForGeneration
-      ? "Skill bootstrap completed. The repository checkout is ready for Gemini image generation."
-      : "Skill bootstrap completed, but Gemini login still needs to be finished on this machine.",
+      ? `Skill bootstrap completed. The repository checkout is ready for ${doctor.providerDisplayName || "web"} image generation.`
+      : `Skill bootstrap completed, but ${doctor.providerDisplayName || "the default provider"} login still needs to be finished on this machine.`,
   };
 
   print(payload);
@@ -78,7 +78,7 @@ try {
     success: false,
     projectRoot,
     message: error?.message || String(error),
-    hint: "Run `npm install`, then inspect `node ./bin/gemini-web-image.js doctor --json`. Use `npm run install:local` only if you want a global alias.",
+    hint: "Run `npm install`, then inspect `node ./bin/web-image.js doctor --json`. Use `npm run install:local` only if you want a global alias.",
   };
   print(payload);
   process.exitCode = 1;

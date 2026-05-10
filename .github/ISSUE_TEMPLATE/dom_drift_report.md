@@ -1,27 +1,34 @@
 ---
 name: DOM drift report
-about: Report that Gemini changed its page structure or labels
+about: Report that ChatGPT or Gemini changed page structure / labels
 title: "[DOM drift] "
 labels: bug, dom-drift
 assignees: ""
 ---
 
+## Provider
+
+- [ ] chatgpt
+- [ ] gemini
+- [ ] other (specify)
+
 ## What Changed
 
-Describe which Gemini control or screen changed.
+Describe which control or screen changed.
 
 ## Impacted Flow
 
 - [ ] `doctor`
 - [ ] `login`
 - [ ] `gen`
-- [ ] full-size download
+- [ ] full-size download (Gemini)
+- [ ] in-page image fetch (ChatGPT)
 
 ## Environment
 
 - OS:
 - Browser:
-- Language / locale of Gemini page:
+- Language / locale of the provider page:
 - Repository commit or branch:
 
 ## Reproduction
@@ -29,8 +36,12 @@ Describe which Gemini control or screen changed.
 Paste the exact repo-local command:
 
 ```bash
-node ./bin/gemini-web-image.js gen --prompt "..." --out ./outputs --json
+node ./bin/web-image.js gen --provider <name> --prompt "..." --out ./outputs --json
 ```
+
+## Current selectors
+
+If helpful, paste the affected fields from `config/sites/<provider>.json`.
 
 ## Evidence
 

@@ -1,51 +1,42 @@
+// @input:    Playwright Page bound to gemini.google.com/image-gen; siteProfile from config/sites/gemini.json
+// @output:   geminiProvider with the unified site-provider interface (see ./registry.js)
+// @rule:     仅放 Gemini 站点专属逻辑；通用 helpers 抽到 site-utils.js；DOM 选择器漂移先改 config/sites/gemini.json。
+
 import fs from "node:fs/promises";
-import os from "node:os";
 import path from "node:path";
-import { CliError } from "./errors.js";
+import { CliError } from "../errors.js";
 import {
   buildImageFilename,
   extensionForContentType,
   writeBase64File,
   writeBufferFile,
-} from "./files.js";
+} from "../files.js";
+import {
+  captureFailureScreenshot,
+  extensionFromFilename,
+  extractIndirectImageUrl,
+  findOptionalVisible,
+  findRequiredVisible,
+  inferContentTypeFromExtension,
+  isLocatorVisible,
+  parseImageDimensions,
+  snapshotDirectoryFiles,
+  snapshotPlaywrightArtifactFiles,
+} from "./site-utils.js";
 
-async function isLocatorVisible(locator) {
-  try {
-    return await locator.isVisible();
-  } catch {
-    return false;
-  }
+const NAME = "gemini";
+const DISPLAY_NAME = "Gemini";
+const DEFAULT_URL = "https://gemini.google.com/image-gen";
+
+async function loadSiteProfile(siteProfilePath) {
+  return JSON.parse(await fs.readFile(siteProfilePath, "utf8"));
 }
 
-export async function findOptionalVisible(page, selectors, timeoutMs = 5000) {
-  const deadline = Date.now() + timeoutMs;
-  while (Date.now() < deadline) {
-    for (const selector of selectors) {
-      const locator = page.locator(selector).first();
-      if (await isLocatorVisible(locator)) {
-        return locator;
-      }
-    }
-    await page.waitForTimeout(250);
-  }
-  return null;
+async function gotoImagePage(page, siteProfile) {
+  await page.goto(siteProfile.url || DEFAULT_URL, { waitUntil: "domcontentloaded" });
 }
 
-export async function findRequiredVisible(page, selectors, label, timeoutMs = 10000) {
-  const locator = await findOptionalVisible(page, selectors, timeoutMs);
-  if (!locator) {
-    throw new CliError("ELEMENT_NOT_FOUND", `Unable to find ${label} on the Gemini page`, {
-      exitCode: 3,
-    });
-  }
-  return locator;
-}
-
-export async function gotoImagePage(page, siteProfile) {
-  await page.goto(siteProfile.url, { waitUntil: "domcontentloaded" });
-}
-
-export async function detectLoginState(page, siteProfile) {
+async function detectLoginState(page, siteProfile) {
   if (page.url().includes("accounts.google.com")) {
     return false;
   }
@@ -60,7 +51,9 @@ export async function detectLoginState(page, siteProfile) {
     return false;
   }
 
-  const promptInput = await findOptionalVisible(page, siteProfile.promptInputSelectors, 2000);
+  // 5000ms because the Gemini image-gen page lazy-loads style thumbnails before the
+  // prompt input becomes interactable; 2000ms used to false-negative on logged-in users.
+  const promptInput = await findOptionalVisible(page, siteProfile.promptInputSelectors, 5000);
   if (promptInput) {
     const disabled = await promptInput.isDisabled().catch(() => false);
     const placeholder = await promptInput.getAttribute("placeholder").catch(() => "");
@@ -68,11 +61,10 @@ export async function detectLoginState(page, siteProfile) {
       return true;
     }
   }
-
   return false;
 }
 
-export async function dismissOptionalUi(page, siteProfile) {
+async function dismissOptionalUi(page, siteProfile) {
   for (const selector of siteProfile.dismissSelectors || []) {
     const locator = page.locator(selector).first();
     if (await isLocatorVisible(locator)) {
@@ -82,14 +74,19 @@ export async function dismissOptionalUi(page, siteProfile) {
   }
 }
 
-export async function setPrompt(page, siteProfile, prompt) {
-  const input = await findRequiredVisible(
+async function findPromptInput(page, siteProfile) {
+  const locator = await findRequiredVisible(
     page,
     siteProfile.promptInputSelectors,
-    "prompt input",
+    "Gemini prompt input",
+    "ELEMENT_NOT_FOUND",
     15000,
   );
+  return locator;
+}
 
+async function setPrompt(page, siteProfile, prompt) {
+  const input = await findPromptInput(page, siteProfile);
   const tagName = await input.evaluate((node) => node.tagName.toLowerCase()).catch(() => "div");
   await input.click();
 
@@ -104,7 +101,7 @@ export async function setPrompt(page, siteProfile, prompt) {
   await page.keyboard.insertText(prompt);
 }
 
-export async function snapshotResultImages(page, siteProfile) {
+async function snapshotResultImages(page, siteProfile) {
   return page.evaluate(({ selectors, minimumImageSize }) => {
     const items = new Map();
     let counter = 0;
@@ -114,15 +111,14 @@ export async function snapshotResultImages(page, siteProfile) {
         const src = img.currentSrc || img.getAttribute("src") || "";
         const rect = img.getBoundingClientRect();
         const alt = img.getAttribute("alt") || "";
-        let captureId = img.getAttribute("data-gemini-web-image-capture-id") || "";
+        let captureId = img.getAttribute("data-web-image-capture-id") || "";
         if (!src) continue;
         if (rect.width < minimumImageSize || rect.height < minimumImageSize) continue;
         if (!captureId) {
-          captureId = `gwi-${Date.now()}-${counter}`;
-          img.setAttribute("data-gemini-web-image-capture-id", captureId);
+          captureId = `wi-${Date.now()}-${counter}`;
+          img.setAttribute("data-web-image-capture-id", captureId);
           counter += 1;
         }
-
         items.set(src, {
           src,
           alt,
@@ -134,347 +130,32 @@ export async function snapshotResultImages(page, siteProfile) {
         });
       }
     }
-
-  return [...items.values()];
+    return [...items.values()];
   }, {
     selectors: siteProfile.resultImageSelectors,
     minimumImageSize: siteProfile.minimumImageSize || 200,
   });
 }
 
-function extensionFromFilename(filename) {
-  const ext = path.extname(filename || "").trim();
-  return ext || ".png";
-}
-
-export function extractIndirectImageUrl(buffer) {
-  const bodyText = buffer.toString("utf8").trim();
-  return /^https?:\/\/\S+$/i.test(bodyText) ? bodyText : null;
-}
-
-export function shouldAttemptFullSizeDownload(imageRef, siteProfile) {
-  return Boolean(
-    imageRef?.captureId &&
-    Array.isArray(siteProfile?.fullSizeDownloadButtonSelectors) &&
-    siteProfile.fullSizeDownloadButtonSelectors.length > 0,
-  );
-}
-
-function getViewerDownloadSelectors(siteProfile) {
-  const selectors = siteProfile?.fullSizeDownloadButtonSelectors || [];
-  const overlaySelectors = selectors.filter((selector) => selector.includes(".cdk-overlay-container"));
-  return overlaySelectors.length > 0 ? overlaySelectors : selectors;
-}
-
-function requiresFullSizeDownload(siteProfile) {
-  return siteProfile?.requireFullSizeDownload !== false;
-}
-
-function inferContentTypeFromExtension(extension) {
-  switch ((extension || "").toLowerCase()) {
-    case ".png":
-      return "image/png";
-    case ".jpg":
-    case ".jpeg":
-      return "image/jpeg";
-    case ".webp":
-      return "image/webp";
-    default:
-      return "application/octet-stream";
-  }
-}
-
-function parsePngDimensions(buffer) {
-  if (buffer.length < 24 || buffer.toString("ascii", 1, 4) !== "PNG") {
-    return null;
-  }
-
-  return {
-    width: buffer.readUInt32BE(16),
-    height: buffer.readUInt32BE(20),
-  };
-}
-
-function parseJpegDimensions(buffer) {
-  if (buffer.length < 4 || buffer[0] !== 0xff || buffer[1] !== 0xd8) {
-    return null;
-  }
-
-  let offset = 2;
-  while (offset + 9 < buffer.length) {
-    if (buffer[offset] !== 0xff) {
-      offset += 1;
-      continue;
-    }
-
-    const marker = buffer[offset + 1];
-    offset += 2;
-
-    if (marker === 0xd8 || marker === 0xd9) {
-      continue;
-    }
-
-    const segmentLength = buffer.readUInt16BE(offset);
-    if (segmentLength < 2 || offset + segmentLength > buffer.length) {
-      break;
-    }
-
-    if (
-      (marker >= 0xc0 && marker <= 0xc3) ||
-      (marker >= 0xc5 && marker <= 0xc7) ||
-      (marker >= 0xc9 && marker <= 0xcb) ||
-      (marker >= 0xcd && marker <= 0xcf)
-    ) {
-      return {
-        height: buffer.readUInt16BE(offset + 3),
-        width: buffer.readUInt16BE(offset + 5),
-      };
-    }
-
-    offset += segmentLength;
-  }
-
-  return null;
-}
-
-function parseImageDimensions(buffer, contentType, extension) {
-  if ((contentType || "").includes("png") || extension === ".png") {
-    return parsePngDimensions(buffer);
-  }
-
-  if ((contentType || "").includes("jpeg") || extension === ".jpg" || extension === ".jpeg") {
-    return parseJpegDimensions(buffer);
-  }
-
-  return null;
-}
-
-async function snapshotDownloadedFiles(downloadsDirOrDirs) {
-  const downloadDirs = Array.isArray(downloadsDirOrDirs)
-    ? downloadsDirOrDirs
-    : [downloadsDirOrDirs];
-  const files = [];
-
-  for (const downloadsDir of downloadDirs) {
-    try {
-      const names = await fs.readdir(downloadsDir);
-
-      for (const name of names) {
-        if (name.endsWith(".crdownload")) {
-          continue;
-        }
-
-        const fullPath = path.join(downloadsDir, name);
-        const stat = await fs.stat(fullPath).catch(() => null);
-        if (!stat?.isFile()) {
-          continue;
-        }
-
-        files.push({
-          name,
-          fullPath,
-          size: stat.size,
-          mtimeMs: stat.mtimeMs,
-        });
-      }
-    } catch {
-      // Ignore unreadable download directories and keep scanning the rest.
-    }
-  }
-
-  return files;
-}
-
-async function snapshotPlaywrightArtifactFiles() {
-  const tempRoot = os.tmpdir();
-  const files = [];
-
-  try {
-    const entries = await fs.readdir(tempRoot, { withFileTypes: true });
-    for (const entry of entries) {
-      if (!entry.isDirectory() || !entry.name.startsWith("playwright-artifacts-")) {
-        continue;
-      }
-
-      const artifactDir = path.join(tempRoot, entry.name);
-      const names = await fs.readdir(artifactDir).catch(() => []);
-      for (const name of names) {
-        const fullPath = path.join(artifactDir, name);
-        const stat = await fs.stat(fullPath).catch(() => null);
-        if (!stat?.isFile()) {
-          continue;
-        }
-
-        files.push({
-          name,
-          fullPath,
-          size: stat.size,
-          mtimeMs: stat.mtimeMs,
-        });
-      }
-    }
-  } catch {
-    return [];
-  }
-
-  return files;
-}
-
-async function waitForDownloadedFile(downloadsDirOrDirs, beforeFiles, timeoutMs, pollIntervalMs = 500) {
-  const before = new Set(
-    beforeFiles.map((item) => `${item.fullPath}:${item.mtimeMs}:${item.size}`),
-  );
-  const deadline = Date.now() + timeoutMs;
-  let lastCandidateKey = "";
-  let stablePolls = 0;
-
-  while (Date.now() < deadline) {
-    const currentFiles = await snapshotDownloadedFiles(downloadsDirOrDirs);
-    const candidates = currentFiles
-      .filter((item) => !before.has(`${item.fullPath}:${item.mtimeMs}:${item.size}`))
-      .sort((left, right) => {
-        const leftPriority = left.name.startsWith("Gemini_Generated_Image_") ? 1 : 0;
-        const rightPriority = right.name.startsWith("Gemini_Generated_Image_") ? 1 : 0;
-        if (leftPriority !== rightPriority) {
-          return rightPriority - leftPriority;
-        }
-        return right.mtimeMs - left.mtimeMs;
-      });
-
-    const candidate = candidates[0];
-    if (candidate?.size > 0) {
-      const key = `${candidate.fullPath}:${candidate.size}`;
-      stablePolls = key === lastCandidateKey ? stablePolls + 1 : 1;
-      lastCandidateKey = key;
-
-      if (stablePolls >= 2) {
-        return candidate;
-      }
-    }
-
-    await new Promise((resolve) => setTimeout(resolve, pollIntervalMs));
-  }
-
-  return null;
-}
-
-async function waitForPlaywrightArtifactFile(beforeFiles, timeoutMs, pollIntervalMs = 200) {
-  const before = new Set(
-    beforeFiles.map((item) => `${item.fullPath}:${item.mtimeMs}:${item.size}`),
-  );
-  const deadline = Date.now() + timeoutMs;
-  let lastCandidateKey = "";
-  let stablePolls = 0;
-
-  while (Date.now() < deadline) {
-    const currentFiles = await snapshotPlaywrightArtifactFiles();
-    const candidates = currentFiles
-      .filter((item) => !before.has(`${item.fullPath}:${item.mtimeMs}:${item.size}`))
-      .sort((left, right) => right.mtimeMs - left.mtimeMs);
-
-    const candidate = candidates[0];
-    if (candidate?.size > 0) {
-      const key = `${candidate.fullPath}:${candidate.size}`;
-      stablePolls = key === lastCandidateKey ? stablePolls + 1 : 1;
-      lastCandidateKey = key;
-
-      if (stablePolls >= 2) {
-        return candidate;
-      }
-    }
-
-    await new Promise((resolve) => setTimeout(resolve, pollIntervalMs));
-  }
-
-  return null;
-}
-
-async function resolveImageDownloadBuffer(page, response) {
-  const initialBuffer = await response.body();
-  const indirectUrl = extractIndirectImageUrl(initialBuffer);
-
-  if (!indirectUrl) {
-    return {
-      buffer: initialBuffer,
-      contentType: response.headers()["content-type"] || "image/png",
-    };
-  }
-
-  const payload = await page.evaluate(async (url) => {
-    const isIndirectUrl = (value) => /^https?:\/\/\S+$/i.test(value);
-    let currentUrl = url;
-
-    for (let hop = 0; hop < 5; hop += 1) {
-      const redirectedResponse = await fetch(currentUrl);
-      if (!redirectedResponse.ok) {
-        throw new Error(`Failed to follow Gemini image download URL ${currentUrl}`);
-      }
-
-      const contentType = redirectedResponse.headers.get("content-type") || "";
-      const textCandidate = (await redirectedResponse.clone().text()).trim();
-      if (isIndirectUrl(textCandidate)) {
-        currentUrl = textCandidate;
-        continue;
-      }
-
-      if (contentType.startsWith("text/") || contentType.includes("json")) {
-        throw new Error(`Gemini image download returned ${contentType || "text"} instead of image data`);
-      }
-
-      const blob = await redirectedResponse.blob();
-      const dataUrl = await new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onloadend = () => resolve(reader.result);
-        reader.onerror = () => reject(reader.error || new Error("Failed to read image blob"));
-        reader.readAsDataURL(blob);
-      });
-      const [, base64 = ""] = String(dataUrl || "").split(",", 2);
-
-      return {
-        base64,
-        contentType: blob.type || contentType || "image/png",
-      };
-    }
-
-    throw new Error(`Too many Gemini image download indirections for ${url}`);
-  }, indirectUrl).catch((error) => {
-    throw new CliError(
-      "DOWNLOAD_FAILED",
-      error instanceof Error ? error.message : `Failed to follow Gemini image download URL ${indirectUrl}`,
-      { exitCode: 5 },
-    );
-  });
-
-  return {
-    buffer: Buffer.from(payload.base64, "base64"),
-    contentType: payload.contentType || "image/png",
-  };
-}
-
-export async function triggerGeneration(page, siteProfile) {
+async function triggerGeneration(page, siteProfile) {
   const button = await findOptionalVisible(page, siteProfile.generateButtonSelectors, 5000);
   if (button) {
     await button.click();
     return;
   }
-
   const modifier = process.platform === "darwin" ? "Meta" : "Control";
   await page.keyboard.press(`${modifier}+Enter`).catch(() => {});
 }
 
-export async function maybeSelectImageStyle(page) {
+async function maybeSelectImageStyle(page) {
   const styleTargetId = await page.evaluate(() => {
     const bodyText = document.body.innerText || "";
     if (!/为图片选择风格|选择风格|Choose a style/i.test(bodyText)) {
       return null;
     }
-
     const candidates = Array.from(document.querySelectorAll("button, [role='button'], a"))
       .filter((node) => {
-        if (!(node instanceof HTMLElement)) {
-          return false;
-        }
-
+        if (!(node instanceof HTMLElement)) return false;
         const rect = node.getBoundingClientRect();
         return (
           Boolean(node.offsetWidth || node.offsetHeight || node.getClientRects().length) &&
@@ -483,36 +164,40 @@ export async function maybeSelectImageStyle(page) {
           node.querySelector("img")
         );
       });
-
     const target = candidates[0];
-    if (!(target instanceof HTMLElement)) {
-      return null;
-    }
+    if (!(target instanceof HTMLElement)) return null;
 
     document
-      .querySelectorAll("[data-gemini-web-image-style-target]")
-      .forEach((node) => node.removeAttribute("data-gemini-web-image-style-target"));
+      .querySelectorAll("[data-web-image-style-target]")
+      .forEach((node) => node.removeAttribute("data-web-image-style-target"));
 
-    const captureId = `gwi-style-${Date.now()}`;
-    target.setAttribute("data-gemini-web-image-style-target", captureId);
+    const captureId = `wi-style-${Date.now()}`;
+    target.setAttribute("data-web-image-style-target", captureId);
     return captureId;
   });
 
-  if (!styleTargetId) {
-    return false;
-  }
-
-  const target = page.locator(`[data-gemini-web-image-style-target="${styleTargetId}"]`).first();
+  if (!styleTargetId) return false;
+  const target = page.locator(`[data-web-image-style-target="${styleTargetId}"]`).first();
   await target.click().catch(async () => {
-    await target.evaluate((element) => {
-      element.click();
-    });
+    await target.evaluate((element) => element.click());
   });
   await page.waitForTimeout(500);
   return true;
 }
 
-export async function waitForNewImages(page, siteProfile, beforeImages, timeoutMs, pollIntervalMs) {
+async function prepareForGeneration(page, siteProfile) {
+  await dismissOptionalUi(page, siteProfile);
+}
+
+async function submitPrompt(page, siteProfile, prompt) {
+  const beforeImages = await snapshotResultImages(page, siteProfile);
+  await setPrompt(page, siteProfile, prompt);
+  await triggerGeneration(page, siteProfile);
+  return { beforeImages };
+}
+
+async function waitForResults(page, siteProfile, ctx) {
+  const { beforeImages, timeoutMs, pollIntervalMs } = ctx;
   const before = new Set(beforeImages.map((item) => item.src));
   const deadline = Date.now() + timeoutMs;
   let lastSignature = "";
@@ -531,48 +216,163 @@ export async function waitForNewImages(page, siteProfile, beforeImages, timeoutM
       const signature = newImages.map((item) => item.src).sort().join("|");
       stablePolls = signature === lastSignature ? stablePolls + 1 : 1;
       lastSignature = signature;
-
       if (stablePolls >= 2) {
         return newImages;
       }
     }
-
     await page.waitForTimeout(pollIntervalMs);
   }
-
   throw new CliError("GENERATION_TIMEOUT", "Timed out waiting for Gemini image generation", {
     exitCode: 4,
   });
+}
+
+function shouldAttemptFullSizeDownload(imageRef, siteProfile) {
+  return Boolean(
+    imageRef?.captureId &&
+    Array.isArray(siteProfile?.fullSizeDownloadButtonSelectors) &&
+    siteProfile.fullSizeDownloadButtonSelectors.length > 0,
+  );
+}
+
+function getViewerDownloadSelectors(siteProfile) {
+  const selectors = siteProfile?.fullSizeDownloadButtonSelectors || [];
+  const overlaySelectors = selectors.filter((selector) => selector.includes(".cdk-overlay-container"));
+  return overlaySelectors.length > 0 ? overlaySelectors : selectors;
+}
+
+function requiresFullSizeDownload(siteProfile) {
+  return siteProfile?.requireFullSizeDownload !== false;
+}
+
+async function waitForDownloadedFile(downloadsDirOrDirs, beforeFiles, timeoutMs, pollIntervalMs = 500) {
+  const before = new Set(beforeFiles.map((item) => `${item.fullPath}:${item.mtimeMs}:${item.size}`));
+  const deadline = Date.now() + timeoutMs;
+  let lastCandidateKey = "";
+  let stablePolls = 0;
+
+  while (Date.now() < deadline) {
+    const currentFiles = await snapshotDirectoryFiles(downloadsDirOrDirs);
+    const candidates = currentFiles
+      .filter((item) => !before.has(`${item.fullPath}:${item.mtimeMs}:${item.size}`))
+      .sort((left, right) => {
+        const leftPriority = left.name.startsWith("Gemini_Generated_Image_") ? 1 : 0;
+        const rightPriority = right.name.startsWith("Gemini_Generated_Image_") ? 1 : 0;
+        if (leftPriority !== rightPriority) return rightPriority - leftPriority;
+        return right.mtimeMs - left.mtimeMs;
+      });
+
+    const candidate = candidates[0];
+    if (candidate?.size > 0) {
+      const key = `${candidate.fullPath}:${candidate.size}`;
+      stablePolls = key === lastCandidateKey ? stablePolls + 1 : 1;
+      lastCandidateKey = key;
+      if (stablePolls >= 2) return candidate;
+    }
+    await new Promise((resolve) => setTimeout(resolve, pollIntervalMs));
+  }
+  return null;
+}
+
+async function waitForArtifactFile(beforeFiles, timeoutMs, pollIntervalMs = 200) {
+  const before = new Set(beforeFiles.map((item) => `${item.fullPath}:${item.mtimeMs}:${item.size}`));
+  const deadline = Date.now() + timeoutMs;
+  let lastCandidateKey = "";
+  let stablePolls = 0;
+
+  while (Date.now() < deadline) {
+    const currentFiles = await snapshotPlaywrightArtifactFiles();
+    const candidates = currentFiles
+      .filter((item) => !before.has(`${item.fullPath}:${item.mtimeMs}:${item.size}`))
+      .sort((left, right) => right.mtimeMs - left.mtimeMs);
+
+    const candidate = candidates[0];
+    if (candidate?.size > 0) {
+      const key = `${candidate.fullPath}:${candidate.size}`;
+      stablePolls = key === lastCandidateKey ? stablePolls + 1 : 1;
+      lastCandidateKey = key;
+      if (stablePolls >= 2) return candidate;
+    }
+    await new Promise((resolve) => setTimeout(resolve, pollIntervalMs));
+  }
+  return null;
+}
+
+async function resolveImageDownloadBuffer(page, response) {
+  const initialBuffer = await response.body();
+  const indirectUrl = extractIndirectImageUrl(initialBuffer);
+
+  if (!indirectUrl) {
+    return {
+      buffer: initialBuffer,
+      contentType: response.headers()["content-type"] || "image/png",
+    };
+  }
+
+  const payload = await page.evaluate(async (url) => {
+    const isIndirectUrl = (value) => /^https?:\/\/\S+$/i.test(value);
+    let currentUrl = url;
+    for (let hop = 0; hop < 5; hop += 1) {
+      const redirectedResponse = await fetch(currentUrl);
+      if (!redirectedResponse.ok) {
+        throw new Error(`Failed to follow Gemini image download URL ${currentUrl}`);
+      }
+      const contentType = redirectedResponse.headers.get("content-type") || "";
+      const textCandidate = (await redirectedResponse.clone().text()).trim();
+      if (isIndirectUrl(textCandidate)) {
+        currentUrl = textCandidate;
+        continue;
+      }
+      if (contentType.startsWith("text/") || contentType.includes("json")) {
+        throw new Error(`Gemini image download returned ${contentType || "text"} instead of image data`);
+      }
+      const blob = await redirectedResponse.blob();
+      const dataUrl = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onloadend = () => resolve(reader.result);
+        reader.onerror = () => reject(reader.error || new Error("Failed to read image blob"));
+        reader.readAsDataURL(blob);
+      });
+      const [, base64 = ""] = String(dataUrl || "").split(",", 2);
+      return { base64, contentType: blob.type || contentType || "image/png" };
+    }
+    throw new Error(`Too many Gemini image download indirections for ${url}`);
+  }, indirectUrl).catch((error) => {
+    throw new CliError(
+      "DOWNLOAD_FAILED",
+      error instanceof Error ? error.message : `Failed to follow Gemini image download URL ${indirectUrl}`,
+      { exitCode: 5 },
+    );
+  });
+
+  return {
+    buffer: Buffer.from(payload.base64, "base64"),
+    contentType: payload.contentType || "image/png",
+  };
 }
 
 async function fetchImagePayload(page, imageRef) {
   if (imageRef.src.startsWith("data:image/")) {
     const [meta, base64] = imageRef.src.split(",", 2);
     const match = /data:(.+?);base64/.exec(meta);
-    return {
-      contentType: match?.[1] || "image/png",
-      base64,
-    };
+    return { contentType: match?.[1] || "image/png", base64 };
   }
 
   if (imageRef.src.startsWith("blob:")) {
     if (imageRef.captureId) {
       return page.evaluate(async ({ captureId }) => {
-        const img = document.querySelector(`[data-gemini-web-image-capture-id="${captureId}"]`);
+        const img = document.querySelector(`[data-web-image-capture-id="${captureId}"]`);
         if (!(img instanceof HTMLImageElement)) {
           throw new Error("Generated image element not found for blob extraction");
         }
-
         if (!img.complete) {
           await img.decode().catch(() => {});
         }
-
         const width = img.naturalWidth || img.width;
         const height = img.naturalHeight || img.height;
         if (!width || !height) {
           throw new Error("Generated image has no measurable natural size");
         }
-
         const canvas = document.createElement("canvas");
         canvas.width = width;
         canvas.height = height;
@@ -580,16 +380,10 @@ async function fetchImagePayload(page, imageRef) {
         if (!context) {
           throw new Error("Unable to create canvas context for blob extraction");
         }
-
         context.drawImage(img, 0, 0, width, height);
         const dataUrl = canvas.toDataURL("image/png");
         const [, base64 = ""] = dataUrl.split(",", 2);
-        return {
-          contentType: "image/png",
-          base64,
-          width,
-          height,
-        };
+        return { contentType: "image/png", base64, width, height };
       }, { captureId: imageRef.captureId });
     }
 
@@ -602,10 +396,7 @@ async function fetchImagePayload(page, imageRef) {
       for (const byte of bytes) {
         binary += String.fromCharCode(byte);
       }
-      return {
-        contentType: blob.type || "image/png",
-        base64: btoa(binary),
-      };
+      return { contentType: blob.type || "image/png", base64: btoa(binary) };
     }, imageRef.src);
   }
 
@@ -628,15 +419,13 @@ async function screenshotImageFromPage(page, prompt, imageRef, outputDir, index)
       exitCode: 5,
     });
   }
-
-  const locator = page.locator(`[data-gemini-web-image-capture-id="${imageRef.captureId}"]`).first();
+  const locator = page.locator(`[data-web-image-capture-id="${imageRef.captureId}"]`).first();
   if (!(await isLocatorVisible(locator))) {
     throw new CliError("DOWNLOAD_FAILED", "Unable to locate generated image for screenshot fallback", {
       exitCode: 5,
     });
   }
-
-  const filename = buildImageFilename(prompt, index, ".png");
+  const filename = buildImageFilename(prompt, index, ".png", new Date(), NAME);
   const buffer = await locator.screenshot();
   const filePath = await writeBufferFile(outputDir, filename, buffer);
   return {
@@ -658,7 +447,6 @@ async function closeFullSizeViewer(page, siteProfile) {
       return;
     }
   }
-
   await page.keyboard.press("Escape").catch(() => {});
   await page.waitForTimeout(300);
 }
@@ -669,8 +457,7 @@ async function downloadFullSizeImage(page, siteProfile, downloadsDir, prompt, im
       exitCode: 5,
     });
   }
-
-  const imageLocator = page.locator(`[data-gemini-web-image-capture-id="${imageRef.captureId}"]`).first();
+  const imageLocator = page.locator(`[data-web-image-capture-id="${imageRef.captureId}"]`).first();
   if (!(await isLocatorVisible(imageLocator))) {
     throw new CliError("DOWNLOAD_FAILED", "Unable to locate generated image for full-size download", {
       exitCode: 5,
@@ -684,13 +471,14 @@ async function downloadFullSizeImage(page, siteProfile, downloadsDir, prompt, im
     viewerOpened = true;
 
     const fullSizeWaitTimeoutMs = Math.max(siteProfile?.fullSizeDownloadTimeoutMs || 60000, 15000);
-    const beforeDownloadedFiles = await snapshotDownloadedFiles(downloadsDir);
+    const beforeDownloadedFiles = await snapshotDirectoryFiles(downloadsDir);
     const beforeArtifactFiles = await snapshotPlaywrightArtifactFiles();
     const viewerDownloadSelectors = getViewerDownloadSelectors(siteProfile);
     const downloadButton = await findRequiredVisible(
       page,
       viewerDownloadSelectors,
       "full-size viewer download button",
+      "ELEMENT_NOT_FOUND",
       10000,
     );
 
@@ -706,20 +494,11 @@ async function downloadFullSizeImage(page, siteProfile, downloadsDir, prompt, im
     const contextDownloadPromise = page.context()
       .waitForEvent("download", { timeout: fullSizeWaitTimeoutMs })
       .catch(() => null);
-    const downloadedFilePromise = waitForDownloadedFile(
-      downloadsDir,
-      beforeDownloadedFiles,
-      fullSizeWaitTimeoutMs,
-    );
-    const artifactFilePromise = waitForPlaywrightArtifactFile(
-      beforeArtifactFiles,
-      fullSizeWaitTimeoutMs,
-    );
+    const downloadedFilePromise = waitForDownloadedFile(downloadsDir, beforeDownloadedFiles, fullSizeWaitTimeoutMs);
+    const artifactFilePromise = waitForArtifactFile(beforeArtifactFiles, fullSizeWaitTimeoutMs);
 
     await downloadButton.click().catch(async () => {
-      await downloadButton.evaluate((element) => {
-        element.click();
-      });
+      await downloadButton.evaluate((element) => element.click());
     });
 
     const [downloadedFile, artifactFile, response, contextDownload, pageDownload] = await Promise.all([
@@ -740,21 +519,21 @@ async function downloadFullSizeImage(page, siteProfile, downloadsDir, prompt, im
 
     if (downloadedFile) {
       const extension = extensionFromFilename(downloadedFile.name);
-      const filename = buildImageFilename(prompt, index, extension);
+      const filename = buildImageFilename(prompt, index, extension, new Date(), NAME);
       const buffer = await fs.readFile(downloadedFile.fullPath);
       filePath = await writeBufferFile(outputDir, filename, buffer);
       contentType = inferContentTypeFromExtension(extension);
       dimensions = parseImageDimensions(buffer, contentType, extension) || dimensions;
     } else if (artifactFile) {
       const extension = extensionFromFilename(artifactFile.name);
-      const filename = buildImageFilename(prompt, index, extension);
+      const filename = buildImageFilename(prompt, index, extension, new Date(), NAME);
       const buffer = await fs.readFile(artifactFile.fullPath);
       filePath = await writeBufferFile(outputDir, filename, buffer);
       contentType = inferContentTypeFromExtension(extension);
       dimensions = parseImageDimensions(buffer, contentType, extension) || dimensions;
     } else if (download) {
       const extension = extensionFromFilename(download.suggestedFilename());
-      const filename = buildImageFilename(prompt, index, extension);
+      const filename = buildImageFilename(prompt, index, extension, new Date(), NAME);
       filePath = path.resolve(outputDir, filename);
       await fs.mkdir(outputDir, { recursive: true });
       await download.saveAs(filePath);
@@ -767,7 +546,7 @@ async function downloadFullSizeImage(page, siteProfile, downloadsDir, prompt, im
       const payload = await resolveImageDownloadBuffer(page, response);
       contentType = payload.contentType || contentType;
       const extension = extensionForContentType(contentType);
-      const filename = buildImageFilename(prompt, index, extension);
+      const filename = buildImageFilename(prompt, index, extension, new Date(), NAME);
       filePath = await writeBufferFile(outputDir, filename, payload.buffer);
       dimensions = parseImageDimensions(payload.buffer, contentType, extension) || dimensions;
     } else {
@@ -788,7 +567,6 @@ async function downloadFullSizeImage(page, siteProfile, downloadsDir, prompt, im
             src: img.currentSrc || img.getAttribute("src") || "",
           };
         }).filter((item) => item.width >= 200 && item.height >= 200);
-
         items.sort((a, b) => (b.naturalWidth * b.naturalHeight) - (a.naturalWidth * a.naturalHeight));
         return items[0] || null;
       });
@@ -798,13 +576,10 @@ async function downloadFullSizeImage(page, siteProfile, downloadsDir, prompt, im
         viewerImage?.naturalHeight &&
         (viewerImage.naturalWidth > dimensions.width || viewerImage.naturalHeight > dimensions.height)
       ) {
-        dimensions = {
-          width: viewerImage.naturalWidth,
-          height: viewerImage.naturalHeight,
-        };
+        dimensions = { width: viewerImage.naturalWidth, height: viewerImage.naturalHeight };
       }
     } catch {
-      // Keep the best-known dimensions from the original image reference.
+      // keep the best-known dimensions
     }
 
     return {
@@ -822,9 +597,10 @@ async function downloadFullSizeImage(page, siteProfile, downloadsDir, prompt, im
   }
 }
 
-export async function persistImages(page, siteProfile, downloadsDir, prompt, imageRefs, outputDir) {
+async function persistImages(page, siteProfile, ctx, prompt, imageRefs, outputDir) {
   const persisted = [];
   const requireFullSize = requiresFullSizeDownload(siteProfile);
+  const downloadsDir = ctx.downloadDirs;
 
   for (const [index, imageRef] of imageRefs.entries()) {
     let fullSizeError = null;
@@ -833,15 +609,7 @@ export async function persistImages(page, siteProfile, downloadsDir, prompt, ima
       if (shouldAttemptFullSizeDownload(imageRef, siteProfile)) {
         try {
           persisted.push(
-            await downloadFullSizeImage(
-              page,
-              siteProfile,
-              downloadsDir,
-              prompt,
-              imageRef,
-              outputDir,
-              index + 1,
-            ),
+            await downloadFullSizeImage(page, siteProfile, downloadsDir, prompt, imageRef, outputDir, index + 1),
           );
           continue;
         } catch (error) {
@@ -855,7 +623,7 @@ export async function persistImages(page, siteProfile, downloadsDir, prompt, ima
 
       const payload = await fetchImagePayload(page, imageRef);
       const extension = extensionForContentType(payload.contentType);
-      const filename = buildImageFilename(prompt, index + 1, extension);
+      const filename = buildImageFilename(prompt, index + 1, extension, new Date(), NAME);
       const filePath = await writeBase64File(outputDir, filename, payload.base64);
       persisted.push({
         path: filePath,
@@ -869,7 +637,6 @@ export async function persistImages(page, siteProfile, downloadsDir, prompt, ima
       if (!imageRef.src.startsWith("blob:")) {
         throw fullSizeError || error;
       }
-
       try {
         persisted.push(
           await screenshotImageFromPage(page, prompt, imageRef, outputDir, index + 1),
@@ -883,16 +650,22 @@ export async function persistImages(page, siteProfile, downloadsDir, prompt, ima
   return persisted;
 }
 
-export async function captureFailureScreenshot(page, screenshotsDir) {
-  try {
-    const filePath = path.join(
-      screenshotsDir,
-      `failure-${new Date().toISOString().replace(/[:.]/g, "-")}.png`,
-    );
-    await fs.mkdir(screenshotsDir, { recursive: true });
-    await page.screenshot({ path: filePath, fullPage: true });
-    return filePath;
-  } catch {
-    return null;
-  }
-}
+export const geminiProvider = {
+  name: NAME,
+  displayName: DISPLAY_NAME,
+  defaultUrl: DEFAULT_URL,
+  loadSiteProfile,
+  gotoImagePage,
+  detectLoginState,
+  prepareForGeneration,
+  submitPrompt,
+  waitForResults,
+  persistImages,
+  captureFailureScreenshot,
+  // exported for tests
+  __internal: {
+    snapshotResultImages,
+    setPrompt,
+    triggerGeneration,
+  },
+};

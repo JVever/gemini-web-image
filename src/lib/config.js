@@ -1,39 +1,46 @@
+// @input:    CLI options + WEB_IMAGE_* env vars + provider name
+// @output:   RuntimeConfig with provider-specific paths and the resolved siteProfile
+// @rule:     新增 provider 时只需在 sites/registry.js 注册 + 提供 config/sites/<name>.json；本文件应保持 provider-agnostic。
+
 import fs from "node:fs";
-import fsPromises from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { resolveBrowserExecutablePath } from "./browser-discovery.js";
 import { CliError } from "./errors.js";
+import { getProvider, resolveDefaultProviderName } from "./sites/registry.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const projectRoot = path.resolve(__dirname, "..", "..");
 
-async function readJson(filePath) {
-  return JSON.parse(await fsPromises.readFile(filePath, "utf8"));
+function envForProvider(providerName, suffix) {
+  const upper = providerName.toUpperCase();
+  return process.env[`WEB_IMAGE_${upper}_${suffix}`];
+}
+
+export function resolveProviderName(argvOptions = {}) {
+  if (argvOptions.provider) {
+    return argvOptions.provider.toLowerCase();
+  }
+  return resolveDefaultProviderName(process.env.WEB_IMAGE_PROVIDER);
 }
 
 export async function loadRuntimeConfig(argvOptions = {}) {
+  const providerName = resolveProviderName(argvOptions);
+  const provider = getProvider(providerName);
+
   const runtimeRoot =
     argvOptions.runtimeDir ||
-    process.env.GEMINI_WEB_IMAGE_RUNTIME_DIR ||
-    path.join(os.homedir(), ".gemini-web-image");
+    process.env.WEB_IMAGE_RUNTIME_DIR ||
+    path.join(os.homedir(), ".web-image");
+
   const explicitChromePath =
     argvOptions.chromePath ||
-    process.env.GEMINI_WEB_IMAGE_CHROME_PATH ||
+    process.env.WEB_IMAGE_CHROME_PATH ||
     "";
-  const chromeResolution = resolveBrowserExecutablePath({
-    explicitPath: explicitChromePath,
-  });
+
+  const chromeResolution = resolveBrowserExecutablePath({ explicitPath: explicitChromePath });
   const chromePath = chromeResolution.path;
-  const profileDir =
-    argvOptions.profileDir ||
-    process.env.GEMINI_WEB_IMAGE_PROFILE_DIR ||
-    path.join(runtimeRoot, "chrome-profile");
-  const siteProfilePath =
-    argvOptions.siteProfilePath ||
-    process.env.GEMINI_WEB_IMAGE_SITE_PROFILE ||
-    path.join(projectRoot, "config", "gemini.site.json");
 
   if (!chromePath || !fs.existsSync(chromePath)) {
     throw new CliError(
@@ -53,34 +60,52 @@ export async function loadRuntimeConfig(argvOptions = {}) {
     );
   }
 
-  const siteProfile = await readJson(siteProfilePath);
+  const profileDir =
+    argvOptions.profileDir ||
+    envForProvider(providerName, "PROFILE_DIR") ||
+    path.join(runtimeRoot, "profiles", providerName);
+
+  const siteProfilePath =
+    argvOptions.siteProfilePath ||
+    envForProvider(providerName, "SITE_PROFILE") ||
+    path.join(projectRoot, "config", "sites", `${providerName}.json`);
+
+  const downloadsDir = path.join(runtimeRoot, "downloads", providerName);
+  const screenshotsDir = path.join(runtimeRoot, "screenshots", providerName);
+  const artifactsDir = path.join(runtimeRoot, "artifacts", providerName);
+
+  const siteProfile = await provider.loadSiteProfile(siteProfilePath);
   const url =
     argvOptions.url ||
-    process.env.GEMINI_WEB_IMAGE_URL ||
-    siteProfile.url;
+    envForProvider(providerName, "URL") ||
+    siteProfile.url ||
+    provider.defaultUrl;
 
   const headless =
     argvOptions.headless ??
-    process.env.GEMINI_WEB_IMAGE_HEADLESS === "1" ??
+    (process.env.WEB_IMAGE_HEADLESS === "1" ? true : undefined) ??
     false;
+
+  const legacyRuntimeRoot = path.join(os.homedir(), ".gemini-web-image");
+  const legacyRuntimeExists = fs.existsSync(legacyRuntimeRoot);
 
   return {
     projectRoot,
+    providerName,
+    provider,
     chromePath,
     chromePathSource: chromeResolution.source,
     runtimeRoot,
     profileDir,
-    artifactsDir: path.join(runtimeRoot, "artifacts"),
-    downloadsDir: path.join(runtimeRoot, "downloads"),
+    artifactsDir,
+    downloadsDir,
     userDownloadsDir: path.join(os.homedir(), "Downloads"),
-    screenshotsDir: path.join(runtimeRoot, "screenshots"),
+    screenshotsDir,
     siteProfilePath,
-    siteProfile: {
-      ...siteProfile,
-      url,
-    },
-    timeoutMs: Number(argvOptions.timeoutMs || process.env.GEMINI_WEB_IMAGE_TIMEOUT_MS || 180000),
+    siteProfile: { ...siteProfile, url },
+    timeoutMs: Number(argvOptions.timeoutMs || process.env.WEB_IMAGE_TIMEOUT_MS || 180000),
     pollIntervalMs: 1500,
     headless,
+    legacyRuntimeRoot: legacyRuntimeExists ? legacyRuntimeRoot : null,
   };
 }

@@ -25,5 +25,9 @@ export async function launchBrowser(config, overrides = {}) {
   page.setDefaultTimeout(15000);
   page.setDefaultNavigationTimeout(30000);
 
+  if (!(overrides.headless ?? config.headless)) {
+    await page.bringToFront().catch(() => {});
+  }
+
   return { context, page };
 }

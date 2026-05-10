@@ -1,11 +1,11 @@
 {
-  "name": "gemini-web-image",
-  "version": "0.2.0",
+  "name": "web-image",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "GitHub-distributed Gemini web image skill; the local CLI is its implementation layer.",
+  "description": "GitHub-distributed multi-provider web image skill (Gemini + ChatGPT). The local CLI drives a logged-in browser profile per provider; no API calls.",
   "bin": {
-    "gemini-web-image": "./bin/gemini-web-image.js"
+    "web-image": "./bin/web-image.js"
   },
   "files": [
     "AGENTS.md",
@@ -18,12 +18,12 @@
     "README.md"
   ],
   "scripts": {
-    "cli": "node ./bin/gemini-web-image.js",
+    "cli": "node ./bin/web-image.js",
     "test": "node --test",
-    "check": "node --test && node ./bin/gemini-web-image.js --help >/dev/null && node ./bin/gemini-web-image.js --version >/dev/null",
-    "doctor": "node ./bin/gemini-web-image.js doctor --json",
-    "login": "node ./bin/gemini-web-image.js login",
-    "gen": "node ./bin/gemini-web-image.js gen",
+    "check": "node --test && node ./bin/web-image.js --help >/dev/null && node ./bin/web-image.js --version >/dev/null",
+    "doctor": "node ./bin/web-image.js doctor --json",
+    "login": "node ./bin/web-image.js login",
+    "gen": "node ./bin/web-image.js gen",
     "bootstrap:skill": "node ./scripts/bootstrap-skill.js --json",
     "install:local": "node ./scripts/install-local.js",
     "uninstall:local": "node ./scripts/uninstall-local.js"
@@ -33,11 +33,14 @@
   },
   "keywords": [
     "gemini",
+    "chatgpt",
+    "openai",
     "playwright",
     "skill",
     "github",
     "automation",
-    "image-generation"
+    "image-generation",
+    "web-image"
   ],
   "license": "MIT",
   "dependencies": {

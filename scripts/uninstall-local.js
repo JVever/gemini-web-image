@@ -9,7 +9,9 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const projectRoot = path.resolve(__dirname, "..");
 const packageJson = JSON.parse(fs.readFileSync(path.join(projectRoot, "package.json"), "utf8"));
 const packageName = packageJson.name;
-const packageNamesToRemove = [...new Set(["gemini-web-image-cli", packageName])];
+const packageNamesToRemove = [
+  ...new Set(["gemini-web-image", "gemini-web-image-cli", "web-image-cli", packageName]),
+];
 
 function run(command, args) {
   const result = spawnSync(command, args, {
@@ -31,4 +33,4 @@ for (const removablePackage of packageNamesToRemove) {
   }
 }
 
-console.log("Removed the optional global gemini-web-image installation from the npm global location.");
+console.log("Removed any optional global `web-image` (or legacy `gemini-web-image`) installation from the npm global location.");

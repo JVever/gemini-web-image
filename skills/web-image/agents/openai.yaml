@@ -1,0 +1,4 @@
+interface:
+  display_name: "Web Image"
+  short_description: "Generate images via a logged-in ChatGPT or Gemini browser session through the local CLI; ChatGPT is the default."
+  default_prompt: "Use $jvever-web-image whenever the task explicitly asks for ChatGPT or Gemini webpage image generation. On a fresh machine or fresh repo checkout, bootstrap first with `npm run bootstrap:skill`, then follow the returned `doctor` guidance before running `gen`. Default provider is `chatgpt`; pass `--provider gemini` to switch."

@@ -1,33 +1,35 @@
-import readline from "node:readline/promises";
-import { stdin as input, stdout as output } from "node:process";
+// @input:    CLI options (provider, ...)
+// @output:   login result with provider, profileDir, persisted login flag
+// @rule:     login 永远 headed；polling detectLoginState 直到 true 或超时，无需用户在终端按 Enter。
+
 import { loadRuntimeConfig } from "../lib/config.js";
 import { launchBrowser } from "../lib/browser.js";
-import { detectLoginState, gotoImagePage } from "../lib/gemini-site.js";
+import { waitForUserLogin } from "../lib/login-flow.js";
 
 export async function runLogin(options = {}) {
   const config = await loadRuntimeConfig({ ...options, headless: false });
   const { context, page } = await launchBrowser(config, { headless: false });
 
   try {
-    await gotoImagePage(page, config.siteProfile);
-    output.write("\nGemini page opened in a dedicated Chrome profile.\n");
-    output.write("Please finish login manually in the browser window, then press Enter here.\n\n");
+    await config.provider.gotoImagePage(page, config.siteProfile);
+    const initiallyLoggedIn = await config.provider.detectLoginState(page, config.siteProfile);
 
-    const rl = readline.createInterface({ input, output });
-    await rl.question("");
-    rl.close();
-
-    await gotoImagePage(page, config.siteProfile);
-    const loggedIn = await detectLoginState(page, config.siteProfile);
+    if (!initiallyLoggedIn) {
+      await waitForUserLogin(config.provider, page, config.siteProfile, {
+        timeoutMs: Number(options.loginTimeoutMs) || 600000,
+      });
+    }
 
     return {
-      success: loggedIn,
+      success: true,
+      provider: config.providerName,
       runtimeRoot: config.runtimeRoot,
       profileDir: config.profileDir,
       url: page.url(),
-      message: loggedIn
-        ? "Login confirmed and persisted in the dedicated Chrome profile."
-        : "Login was not detected. Re-run `node ./bin/gemini-web-image.js login` after completing login in the browser.",
+      alreadyLoggedIn: initiallyLoggedIn,
+      message: initiallyLoggedIn
+        ? `Already logged in to ${config.provider.displayName}.`
+        : `Login confirmed and persisted in the dedicated ${config.provider.displayName} profile.`,
     };
   } finally {
     await context.close();
