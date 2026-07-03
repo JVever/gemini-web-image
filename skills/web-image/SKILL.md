@@ -14,10 +14,10 @@ Always prefer the CLI.
 
 ## Tool Identity
 
-- Preferred command: `node ./bin/web-image.js`
-- Optional global alias: `web-image`
-- Source project: the current checked-out repository root
-- Supported providers: **chatgpt** (default), **gemini**
+- **CLI binary**: `$HOME/Code/18-My_Skills/05-gemini-web-image/bin/web-image.js`
+- **Calling convention**: always invoke with the absolute path — `node "$HOME/Code/18-My_Skills/05-gemini-web-image/bin/web-image.js" <args>`. Do **not** use `./bin/web-image.js`; the cwd when this skill is invoked is almost never the skill repo root.
+- **Global alias `web-image`**: not installed on this machine; do not attempt.
+- **Supported providers**: **chatgpt** (default), **gemini**.
 
 Read `references/cli-runbook.md` when you need exact command examples, JSON shapes, or troubleshooting steps.
 
@@ -60,17 +60,16 @@ Then inspect the returned `doctor` result and continue from there.
 After bootstrap, the default commands are:
 
 ```bash
-node ./bin/web-image.js --version
-node ./bin/web-image.js doctor --json
-node ./bin/web-image.js doctor --all-providers --json
+node "$HOME/Code/18-My_Skills/05-gemini-web-image/bin/web-image.js" --version
+node "$HOME/Code/18-My_Skills/05-gemini-web-image/bin/web-image.js" doctor --json
+node "$HOME/Code/18-My_Skills/05-gemini-web-image/bin/web-image.js" doctor --all-providers --json
 ```
 
 Rules:
 
-- always confirm the repo-local CLI exists before assuming it is callable
+- always confirm the CLI binary exists at the absolute path before assuming it is callable
 - prefer `doctor --json` for machine-readable status
 - if `loggedIn` is `true` for the chosen provider, go directly to generation
-- only use the global alias if the user explicitly installed it on that machine
 
 ### 2. Login Gate (auto-handled by `gen`)
 
@@ -90,8 +89,8 @@ When AI agents drive this skill:
 - If the user explicitly wants to log in without generating yet, the standalone command is still available:
 
   ```bash
-  node ./bin/web-image.js login --provider chatgpt
-  node ./bin/web-image.js login --provider gemini
+  node "$HOME/Code/18-My_Skills/05-gemini-web-image/bin/web-image.js" login --provider chatgpt
+  node "$HOME/Code/18-My_Skills/05-gemini-web-image/bin/web-image.js" login --provider gemini
   ```
 
   This opens the browser, polls for login, and exits as soon as login is detected. No terminal interaction required.
@@ -101,8 +100,8 @@ When AI agents drive this skill:
 Run:
 
 ```bash
-node ./bin/web-image.js gen --provider chatgpt --prompt "..." --out "<dir>" --json
-node ./bin/web-image.js gen --provider gemini  --prompt "..." --out "<dir>" --json
+node "$HOME/Code/18-My_Skills/05-gemini-web-image/bin/web-image.js" gen --provider chatgpt --prompt "..." --out "<dir>" --json
+node "$HOME/Code/18-My_Skills/05-gemini-web-image/bin/web-image.js" gen --provider gemini  --prompt "..." --out "<dir>" --json
 ```
 
 Generation rules:

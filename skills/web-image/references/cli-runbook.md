@@ -2,9 +2,9 @@
 
 ## Tool Location
 
-- Preferred command: `node ./bin/web-image.js`
-- Optional global alias: `web-image`
-- Source repo: the current checked-out repository root
+- **CLI binary**: `$HOME/Code/18-My_Skills/05-gemini-web-image/bin/web-image.js`
+- **Calling convention**: invoke with the absolute path — `node "$HOME/Code/18-My_Skills/05-gemini-web-image/bin/web-image.js" <args>`. Do not use `./bin/web-image.js`; cwd is rarely the skill repo root.
+- **Global alias `web-image`**: not installed on this machine.
 
 ## Providers
 
@@ -22,7 +22,7 @@ For agents driving this skill, the simplest path is just to call `gen`:
 ```bash
 npm install
 npm run bootstrap:skill
-node ./bin/web-image.js gen --provider chatgpt --prompt "..." --out ./outputs --json
+node "$HOME/Code/18-My_Skills/05-gemini-web-image/bin/web-image.js" gen --provider chatgpt --prompt "..." --out ./outputs --json
 ```
 
 If the user is not yet logged in for that provider, `gen` will:
@@ -41,8 +41,8 @@ Login state lives under `~/.web-image/profiles/<provider>/` and is reused by fut
 If a user wants to log in without generating yet:
 
 ```bash
-node ./bin/web-image.js login --provider chatgpt   # or gemini
-node ./bin/web-image.js doctor --provider chatgpt --json
+node "$HOME/Code/18-My_Skills/05-gemini-web-image/bin/web-image.js" login --provider chatgpt   # or gemini
+node "$HOME/Code/18-My_Skills/05-gemini-web-image/bin/web-image.js" doctor --provider chatgpt --json
 ```
 
 `login` opens the browser, polls until login is detected, and exits. No terminal Enter required.
@@ -50,8 +50,8 @@ node ./bin/web-image.js doctor --provider chatgpt --json
 ## Generation
 
 ```bash
-node ./bin/web-image.js gen --prompt "..." --out /absolute/output/dir --json
-node ./bin/web-image.js gen --provider gemini --prompt "..." --out /abs/dir --json
+node "$HOME/Code/18-My_Skills/05-gemini-web-image/bin/web-image.js" gen --prompt "..." --out /absolute/output/dir --json
+node "$HOME/Code/18-My_Skills/05-gemini-web-image/bin/web-image.js" gen --provider gemini --prompt "..." --out /abs/dir --json
 ```
 
 If the prompt already exists in a file, prefer reading the file and passing the real prompt instead of rewriting it.
@@ -59,9 +59,9 @@ If the prompt already exists in a file, prefer reading the file and passing the 
 Useful portability overrides:
 
 ```bash
-node ./bin/web-image.js doctor --runtime-dir /abs/runtime --json
-node ./bin/web-image.js doctor --chrome-path /abs/path/to/browser --json
-node ./bin/web-image.js doctor --provider chatgpt --site-profile /abs/path/to/chatgpt.json --json
+node "$HOME/Code/18-My_Skills/05-gemini-web-image/bin/web-image.js" doctor --runtime-dir /abs/runtime --json
+node "$HOME/Code/18-My_Skills/05-gemini-web-image/bin/web-image.js" doctor --chrome-path /abs/path/to/browser --json
+node "$HOME/Code/18-My_Skills/05-gemini-web-image/bin/web-image.js" doctor --provider chatgpt --site-profile /abs/path/to/chatgpt.json --json
 ```
 
 ## Success JSON
@@ -133,7 +133,7 @@ Fix:
 
 - rerun the same `gen` command — the popped Chrome window will appear again
 - if the user needs more than 5 min, pass `--login-timeout-ms 600000` (10 min)
-- if the user prefers to log in first without generating, run `node ./bin/web-image.js login --provider <name>` once
+- if the user prefers to log in first without generating, run `node "$HOME/Code/18-My_Skills/05-gemini-web-image/bin/web-image.js" login --provider <name>` once
 
 ### Migrated from gemini-web-image (v0.x)
 
@@ -146,7 +146,7 @@ Fix:
 
 ```bash
 mv ~/.gemini-web-image/chrome-profile ~/.web-image/profiles/gemini
-node ./bin/web-image.js doctor --provider gemini --json
+node "$HOME/Code/18-My_Skills/05-gemini-web-image/bin/web-image.js" doctor --provider gemini --json
 ```
 
 ### New machine setup
@@ -162,7 +162,7 @@ Fix:
 - ensure a Chromium-based browser is installed
 - rerun `npm install`
 - rerun `npm run bootstrap:skill`
-- run `node ./bin/web-image.js login --provider <name>` once per provider you plan to use
+- run `node "$HOME/Code/18-My_Skills/05-gemini-web-image/bin/web-image.js" login --provider <name>` once per provider you plan to use
 
 ### Timeout
 
