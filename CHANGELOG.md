@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## Unreleased
+
+### Changed
+
+- GitHub repository renamed: `gemini-web-image` → `web-image` (old URLs auto-redirect; issue / star / clone history preserved)
+
 ## 1.0.0 - 2026-05-10
 
 ### Added
@@ -28,7 +34,7 @@ See README → "Migrating from v0.x". TL;DR: rename the runtime dir, update env 
 ### Notes
 
 - ChatGPT site selectors are first-pass best-guess based on public DOM patterns observed up to 2026-05; expect to refresh `config/sites/chatgpt.json` more often than Gemini's site profile until V1.1 stabilizes them.
-- The git remote is intentionally left as `gemini-web-image` to preserve issue / star / clone history. The internal identity is fully provider-agnostic.
+- The git remote stayed `gemini-web-image` at the v1.0 release to preserve issue / star / clone history; it has since been renamed to `web-image` on GitHub (old URLs redirect). The internal identity is fully provider-agnostic.
 
 ## 0.2.0 - 2026-04-12
 

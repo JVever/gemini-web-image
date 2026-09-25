@@ -2,7 +2,7 @@
 
 A GitHub-distributed multi-provider web image skill. Generate images by reusing **your already logged-in browser session** for **ChatGPT** and **Gemini** — no API keys, no API bills.
 
-> Repository name is still `gemini-web-image` for git history continuity. Internal package, CLI command, environment variables, and skill name are now provider-agnostic (`web-image`, `WEB_IMAGE_*`, `jvever-web-image`). v0.x → v1.0 is a breaking change; see [Migrating from v0.x](#migrating-from-v0x).
+> Formerly `gemini-web-image` — the GitHub repository was renamed to `web-image` on 2026-09-25 (old URLs auto-redirect; issues, stars, and clone history preserved). Internal package, CLI command, environment variables, and skill name are provider-agnostic (`web-image`, `WEB_IMAGE_*`, `jvever-web-image`). v0.x → v1.0 is a breaking change; see [Migrating from v0.x](#migrating-from-v0x).
 
 ## What this is
 
@@ -17,8 +17,8 @@ This repository is a skill-first project. The CLI is its implementation layer �
 ## Quick start
 
 ```bash
-git clone https://github.com/JVever/gemini-web-image.git
-cd gemini-web-image
+git clone https://github.com/JVever/web-image.git
+cd web-image
 npm install
 npm run bootstrap:skill
 ```
