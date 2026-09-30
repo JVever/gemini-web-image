@@ -1,0 +1,17 @@
+#!/bin/bash
+# 薄包装（agent-playbook 工具包）：实现在 ~/.agent-playbook/kit/hooks/commit-msg，本文件只找到固定入口并转发。
+# 项目配置：无（AI 署名名单在工具包 kit/ai-signatures.txt）；入口缺失的处理见项目根 .agent-playbook.conf（optional=true 时提示后放行）。
+# 删而不拒：只删提交信息里的 AI 署名行，人的署名保留。盲区：rebase / cherry-pick / --no-verify / 网页上生成的提交不经过它。
+# 工具包缺失或落后：在 agent-playbook 仓库跑 ./deploy.sh；细节见 ~/.agent-playbook/kit/README.md。
+KIT_TOOL="hooks/commit-msg"
+# ---- 项目特有配置（按需改；变量含义见 kit/README.md）----
+# ---- 以下固定，不改 ----
+KIT_ENTRY="${AGENT_PLAYBOOK_HOME:-$HOME/.agent-playbook}"
+if [ -f "$KIT_ENTRY/kit/lib/wrapper.sh" ]; then . "$KIT_ENTRY/kit/lib/wrapper.sh"; kit_run "$KIT_TOOL" "$@"; fi
+echo "PLAYBOOK_KIT_MISSING entry=$KIT_ENTRY tool=$KIT_TOOL" >&2
+echo "  找不到 agent-playbook 工具包的固定入口。修复：在 agent-playbook 仓库里跑 ./deploy.sh（新电脑先 git clone 它）。" >&2
+KIT_CONF="$(git rev-parse --show-toplevel 2>/dev/null || { cd "$(dirname "$0")/.." && pwd; })/.agent-playbook.conf"
+if [ -f "$KIT_CONF" ] && grep -qE '^[[:space:]]*optional[[:space:]]*=[[:space:]]*true[[:space:]]*$' "$KIT_CONF"; then
+  echo "  本项目声明工具包可选（${KIT_CONF}：optional=true），本次跳过。" >&2; exit 0
+fi
+exit 1
