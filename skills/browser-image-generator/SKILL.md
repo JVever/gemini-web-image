@@ -1,9 +1,9 @@
 ---
-name: jvever-web-image
-description: Use the local `web-image` CLI to generate images by driving a logged-in ChatGPT or Gemini browser profile (no API calls). Default provider is ChatGPT; pass `--provider gemini` to switch. Prefer this skill whenever the user wants webpage-based image generation, wants to reuse a logged-in ChatGPT or Gemini session, wants to choose between providers locally, or wants `web-image doctor / login / gen`. 当用户说「用 ChatGPT 生成图片」「用 ChatGPT 生图」「让 GPT 出图」「用 Gemini 生成图片」「用 Gemini 生图」「用网页版 AI 生图」「不要 API」「复用 ChatGPT / Gemini 登录态」「我已经付了 ChatGPT Plus / Gemini Advanced，让 AI 帮我出图」「调用 web-image CLI」「检查 ChatGPT / Gemini 网页生图状态」时使用。除非用户明确要求 API 或其他 provider，否则只要明确点名 ChatGPT 或 Gemini 网页生图，就优先使用这个 skill。默认 provider 是 ChatGPT，可通过 `--provider gemini` 切换到 Gemini。
+name: jvever-browser-image-generator
+description: Use the local `web-image` CLI to generate images by driving a logged-in ChatGPT, Gemini, or Google Flow browser profile (no API calls). Supports `chatgpt` (default), `gemini`, and `flow` (Google Flow with Nano Banana Pro / 2.1 / 2 Lite, 14 aspect ratios, 1–4 outputs defaulting to 4, reference images, project-based organization, and 1K/2K/4K downloads). Prefer this skill whenever the user wants webpage-based image generation, Google Flow / Nano Banana Pro image generation, wants to reuse a logged-in ChatGPT / Gemini / Google Flow session, or wants `web-image doctor / login / gen`. 当用户说「用 Google Flow 生图」「用 Flow 生图」「用 Nano Banana Pro 生图」「用 ChatGPT 生成图片」「用 ChatGPT 生图」「让 GPT 出图」「用 Gemini 生成图片」「用 Gemini 生图」「用网页版 AI 生图」「不要 API」「复用 Google Flow / ChatGPT / Gemini 登录态」「调用 web-image CLI」「检查网页生图状态」时使用。除非用户明确要求 API，否则只要明确点名 Google Flow / Nano Banana Pro / ChatGPT / Gemini 网页生图，就优先使用这个 skill。默认 provider 是 ChatGPT，可通过 `--provider flow` 或 `--provider gemini` 切换。
 ---
 
-# Web Image (jvever-web-image)
+# Browser Image Generator (jvever-browser-image-generator)
 
 ## Core Rule
 
@@ -17,7 +17,7 @@ Always prefer the CLI.
 - **CLI binary**: `$HOME/Code/18-My_Skills/05-gemini-web-image/bin/web-image.js`
 - **Calling convention**: always invoke with the absolute path — `node "$HOME/Code/18-My_Skills/05-gemini-web-image/bin/web-image.js" <args>`. Do **not** use `./bin/web-image.js`; the cwd when this skill is invoked is almost never the skill repo root.
 - **Global alias `web-image`**: not installed on this machine; do not attempt.
-- **Supported providers**: **chatgpt** (default), **gemini**.
+- **Supported providers**: **chatgpt** (default), **gemini**, **flow** (Google Flow: Nano Banana Pro / 2.1 / 2 Lite).
 
 Read `references/cli-runbook.md` when you need exact command examples, JSON shapes, or troubleshooting steps.
 
@@ -25,8 +25,9 @@ Read `references/cli-runbook.md` when you need exact command examples, JSON shap
 
 Use this skill when any of the following is true:
 
-- the user explicitly wants ChatGPT or Gemini webpage image generation instead of API
-- the user wants to reuse an existing ChatGPT / Gemini browser login state
+- the user explicitly wants ChatGPT, Gemini, or Google Flow webpage image generation instead of API
+- the user wants Nano Banana Pro / 2.1 / 2 Lite images via Google Flow (including 2K / 4K upscale downloads)
+- the user wants to reuse an existing ChatGPT / Gemini / Google Flow browser login state
 - the user wants an AI agent to call the local web image tool
 - the user wants to check readiness, log in, or generate through `web-image`
 - the user wants webpage-based images inside a shell-driven workflow
@@ -41,7 +42,9 @@ Do not use this skill when:
 
 ## Provider Selection
 
-The default provider is **chatgpt**. Switch with `--provider gemini` (or any other registered provider) on `login`, `doctor`, and `gen`.
+The default provider is **chatgpt**. Switch with `--provider flow` or `--provider gemini` (or any other registered provider) on `login`, `doctor`, and `gen`.
+
+When the user asks for **Google Flow**, **Nano Banana Pro**, exact aspect ratios, multi-output batches (default 4), reference-image generation, or 2K/4K upscaled exports, pass `--provider flow`.
 
 `doctor --all-providers` reports readiness for every registered provider in one call — useful when the user has not specified which one to use.
 
@@ -91,6 +94,7 @@ When AI agents drive this skill:
   ```bash
   node "$HOME/Code/18-My_Skills/05-gemini-web-image/bin/web-image.js" login --provider chatgpt
   node "$HOME/Code/18-My_Skills/05-gemini-web-image/bin/web-image.js" login --provider gemini
+  node "$HOME/Code/18-My_Skills/05-gemini-web-image/bin/web-image.js" login --provider flow
   ```
 
   This opens the browser, polls for login, and exits as soon as login is detected. No terminal interaction required.
@@ -102,7 +106,18 @@ Run:
 ```bash
 node "$HOME/Code/18-My_Skills/05-gemini-web-image/bin/web-image.js" gen --provider chatgpt --prompt "..." --out "<dir>" --json
 node "$HOME/Code/18-My_Skills/05-gemini-web-image/bin/web-image.js" gen --provider gemini  --prompt "..." --out "<dir>" --json
+node "$HOME/Code/18-My_Skills/05-gemini-web-image/bin/web-image.js" gen --provider flow --project "Onboarding Hero Assets" --model nano-banana-pro --aspect-ratio 3:4 --count 4 --resolution 4k --prompt "..." --out "<dir>" --json
 ```
+
+Google Flow (`--provider flow`) options:
+
+- `--project "<name>"`: reuse an existing Flow project with the exact name, or create and rename one automatically (default: `CLI-AutoGen`). Prefer naming projects by purpose / local project (e.g. `"Onboarding Hero Assets"`).
+- `--project-url "<url>"`: target a specific Flow project URL directly.
+- `--model <name>`: `nano-banana-pro` (default), `nano-banana-2.1`, or `nano-banana-2-lite`.
+- `--aspect-ratio, -a <ratio>`: any of Flow's 14 ratios (`3:4`, `9:16`, `16:9`, `1:1`, `2:3`, `3:2`, `4:3`, `4:5`, `5:4`, `21:9`, `4:1`, `8:1`, `1:4`, `1:8`).
+- `--count, -n <1-4>`: outputs per generation (default: **4**).
+- `--resolution, -r <1k|2k|4k>`: `1k` (default, fast parallel `=s0` fetch), `2k`, or `4k` (triggers Flow's upscale download per image).
+- `--ref <path>`: local reference image path (repeatable).
 
 Generation rules:
 
@@ -122,6 +137,7 @@ If generation fails:
 - **element not found / unexpected page-eval crash**: inspect `config/sites/<provider>.json` — selector drift is the common root cause. **Also suspect a `detectLoginState` false positive** (the page silently logged the user out and the skill kept trying to submit); rerun `gen` and watch the bringToFront window
 - **ChatGPT specific**: rate limits / Plus-gated models may surface as timeout; check the failure screenshot path returned in the error JSON
 - **Gemini specific**: full-size download failure usually means the viewer download button selector drifted — patch `config/sites/gemini.json`
+- **Google Flow specific**: Flow defaults to Flow Agent mode on fresh projects; `flow.js` turns it off to use direct generation controls. If selectors drift (e.g. model menu, aspect ratio menu, or 2K/4K download menu), patch `config/sites/flow.json`. For `2k`/`4k`, increase `--timeout-ms` if needed (each 4K upscale takes ~25s).
 - on macOS, treat the current repo as the canonical support target; other OSes are best-effort
 
 ## Output Contract

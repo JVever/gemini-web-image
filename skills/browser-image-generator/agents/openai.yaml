@@ -1,0 +1,4 @@
+interface:
+  display_name: "Browser Image Generator"
+  short_description: "Generate images via a logged-in Google Flow, ChatGPT, or Gemini browser session through the local CLI (no API calls)."
+  default_prompt: "Use $jvever-browser-image-generator whenever the task asks for Google Flow (Nano Banana Pro / 2.1 / 2 Lite, 1K/2K/4K), ChatGPT, or Gemini webpage image generation. On a fresh machine or fresh repo checkout, bootstrap first with `npm run bootstrap:skill`, then follow the returned `doctor` guidance before running `gen`. Pass `--provider flow` for Google Flow (defaults to Nano Banana Pro, 4 outputs)."

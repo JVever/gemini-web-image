@@ -2,7 +2,7 @@
 
 ## 职责
 
-`jvever-web-image` skill 的入口与上下文文件。本 skill 是 repo-local `web-image` CLI 的薄包装，覆盖 ChatGPT 与 Gemini 两个 web 生图 provider。
+`jvever-browser-image-generator` skill 的入口与上下文文件。本 skill 是 repo-local `web-image` CLI 的薄包装，覆盖 Google Flow、ChatGPT 与 Gemini 三个浏览器生图 provider。
 
 ## 文件清单
 

@@ -29,7 +29,7 @@ function printHelp() {
   printHuman([
     `web-image v${cliVersion}`,
     "",
-    "Multi-provider web image generator (Gemini + ChatGPT).",
+    "Multi-provider web image generator (ChatGPT + Gemini + Google Flow).",
     "Generates images by reusing a logged-in browser profile, not by calling APIs.",
     "For AI/agent usage, prefer `--json` on `doctor`, `status`, and `gen`.",
     "",
@@ -47,6 +47,14 @@ function printHelp() {
     "  --all-providers                    With doctor: report status for every registered provider",
     "  --prompt, -p <text>                Prompt text. If omitted, stdin is used when piped.",
     "  --out, -o <dir>                    Output directory. Default: ./outputs",
+    "  --project <name>                   [flow] Project name to reuse or create (default: CLI-AutoGen)",
+    "  --project-url <url>                [flow] Direct URL of an existing Google Flow project",
+    "  --model, -m <name>                 [flow] Model name (default: nano-banana-pro; also nano-banana-2.1, nano-banana-2-lite)",
+    "  --aspect-ratio, -a <ratio>         [flow] Aspect ratio (e.g. 3:4, 1:1, 16:9, 9:16, 2:3, 3:2, 4:3, 4:5)",
+    "  --count, -n <1-4>                  [flow] Number of outputs per generation (default: 4)",
+    "  --resolution, -r <1k|2k|4k>        [flow] Output resolution (default: 1k; 2k/4k triggers Flow upscale download)",
+    "  --ref <path>                       [flow] Local reference image path (repeatable)",
+    "  --cdp-url <url>                    Attach to an existing Chrome CDP endpoint instead of dedicated profile",
     "  --json                             Print JSON to stdout",
     "  --headless                         Run browser in headless mode",
     "  --headed                           Force headed mode",
@@ -106,6 +114,43 @@ function parseArgs(argv) {
       case "--out":
       case "-o":
         options.out = next;
+        index += 1;
+        break;
+      case "--project":
+        options.project = next;
+        index += 1;
+        break;
+      case "--project-url":
+        options.projectUrl = next;
+        index += 1;
+        break;
+      case "--model":
+      case "-m":
+        options.model = next;
+        index += 1;
+        break;
+      case "--aspect-ratio":
+      case "-a":
+        options.aspectRatio = next;
+        index += 1;
+        break;
+      case "--count":
+      case "-n":
+        options.count = next;
+        index += 1;
+        break;
+      case "--resolution":
+      case "-r":
+        options.resolution = next;
+        index += 1;
+        break;
+      case "--ref":
+        options.refs = options.refs || [];
+        options.refs.push(next);
+        index += 1;
+        break;
+      case "--cdp-url":
+        options.cdpUrl = next;
         index += 1;
         break;
       case "--provider":

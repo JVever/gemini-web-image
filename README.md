@@ -1,14 +1,14 @@
 # web-image
 
-A GitHub-distributed multi-provider web image skill. Generate images by reusing **your already logged-in browser session** for **ChatGPT** and **Gemini** — no API keys, no API bills.
+A GitHub-distributed multi-provider browser image generation skill. Generate images by reusing **your already logged-in browser session** for **Google Flow**, **ChatGPT**, and **Gemini** — no API keys, no API bills.
 
 > Formerly `gemini-web-image` — the GitHub repository was renamed to `web-image` on 2026-09-25 (old URLs auto-redirect; issues, stars, and clone history preserved). Internal package, CLI command, environment variables, and skill name are provider-agnostic (`web-image`, `WEB_IMAGE_*`, `jvever-web-image`). v0.x → v1.0 is a breaking change; see [Migrating from v0.x](#migrating-from-v0x).
 
 ## What this is
 
-- **Skill name:** `jvever-web-image`
+- **Skill name:** `jvever-browser-image-generator`
 - **CLI:** `web-image` (repo-local; optional global alias)
-- **Providers:** `chatgpt` (default), `gemini`
+- **Providers:** `chatgpt` (default), `gemini`, `flow` (Google Flow: Nano Banana Pro / 2.1 / 2 Lite, 14 aspect ratios, 1–4 outputs defaulting to 4, reference images, project-based organization, 1K/2K/4K downloads)
 - **Official platform:** macOS (other platforms best-effort)
 - **Distribution:** GitHub repository checkout
 
@@ -49,6 +49,7 @@ node ./bin/web-image.js doctor --all-providers --json
 |---|---|---|
 | `chatgpt` (default) | https://chatgpt.com/ | Image generation availability may depend on your account tier (Plus, Team, etc.). The site profile picks one of 10 semantically equivalent prompt wrappers at random (e.g. `Please generate a single image: …`, `Create one image based on the following description: …`) to reliably trigger image output without repeating identical phrasing across calls. |
 | `gemini` | https://gemini.google.com/image-gen | Full-size download path is preferred (up to 2816 × 1536). |
+| `flow` | https://flow.google.com/ | Google Flow direct generation mode: defaults to `nano-banana-pro` and 4 outputs (`--count 1..4`), supports `--project` (reuse by name or auto-create/rename), `--aspect-ratio` (all 14 ratios), `--ref` (repeatable), and `--resolution 1k\|2k\|4k` (2K/4K triggers Flow upscale download). |
 
 Each provider keeps its own login profile under `~/.web-image/profiles/<provider>/`. Logging into ChatGPT does not log into Gemini, and vice versa.
 
@@ -170,6 +171,6 @@ Minimum per-machine setup:
 - Technical plan & boundaries: [docs/TECHNICAL_PLAN.md](./docs/TECHNICAL_PLAN.md)
 - Maintainer's manual: [docs/MAINTAINING.md](./docs/MAINTAINING.md)
 - AI entrypoint: [AGENTS.md](./AGENTS.md)
-- Skill entrypoint: [skills/web-image/SKILL.md](./skills/web-image/SKILL.md)
+- Skill entrypoint: [skills/browser-image-generator/SKILL.md](./skills/browser-image-generator/SKILL.md)
 - Project vision & roadmap: [VISION.md](./VISION.md), [ROADMAP.md](./ROADMAP.md)
 - Active feature work: [docs/features/](./docs/features/)

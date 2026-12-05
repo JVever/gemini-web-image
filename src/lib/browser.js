@@ -8,6 +8,23 @@ export async function launchBrowser(config, overrides = {}) {
   await ensureDir(config.downloadsDir);
   await ensureDir(config.screenshotsDir);
 
+  const cdpUrl = overrides.cdpUrl ?? config.cdpUrl;
+  if (cdpUrl) {
+    const browser = await chromium.connectOverCDP(cdpUrl);
+    const baseContext = browser.contexts()[0] ?? (await browser.newContext({ acceptDownloads: true }));
+    const page = await baseContext.newPage();
+    page.setDefaultTimeout(15000);
+    page.setDefaultNavigationTimeout(30000);
+    // Wrap context.close so we only close the tab we opened and detach cleanly without killing user's Chrome.
+    const context = {
+      close: async () => {
+        await page.close().catch(() => {});
+        await browser.close().catch(() => {});
+      },
+    };
+    return { context, page };
+  }
+
   const context = await chromium.launchPersistentContext(config.profileDir, {
     executablePath: config.chromePath,
     headless: overrides.headless ?? config.headless,

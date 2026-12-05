@@ -4,11 +4,11 @@ If you are an AI agent opening this repository for the first time, treat this pr
 
 ## What This Repo Is
 
-- User-facing artifact: the `jvever-web-image` skill
+- User-facing artifact: the `jvever-browser-image-generator` skill
 - Implementation layer: the repo-local `web-image` CLI
 - Official distribution: GitHub repository checkout
 - Officially supported platform: macOS
-- Supported providers: `chatgpt` (default), `gemini`
+- Supported providers: `chatgpt` (default), `gemini`, `flow`
 
 ## First-Run Bootstrap
 
@@ -72,8 +72,8 @@ mv ~/.gemini-web-image/chrome-profile ~/.web-image/profiles/gemini
 
 ## Where To Read Next
 
-- `skills/web-image/SKILL.md`
-- `skills/web-image/references/cli-runbook.md`
+- `skills/browser-image-generator/SKILL.md`
+- `skills/browser-image-generator/references/cli-runbook.md`
 - `docs/PORTABILITY.md`
 - `docs/MAINTAINING.md`
 - `VISION.md` / `ROADMAP.md`

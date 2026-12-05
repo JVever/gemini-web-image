@@ -11,9 +11,9 @@ test("DEFAULT_PROVIDER is chatgpt", () => {
   assert.equal(DEFAULT_PROVIDER, "chatgpt");
 });
 
-test("listProviders includes chatgpt and gemini", () => {
+test("listProviders includes chatgpt, flow, and gemini", () => {
   const names = listProviders().map((item) => item.name);
-  assert.deepEqual(names.sort(), ["chatgpt", "gemini"]);
+  assert.deepEqual(names.sort(), ["chatgpt", "flow", "gemini"]);
 });
 
 test("getProvider returns the matching provider object", () => {
@@ -26,6 +26,10 @@ test("getProvider returns the matching provider object", () => {
   const gemini = getProvider("gemini");
   assert.equal(gemini.name, "gemini");
   assert.equal(gemini.displayName, "Gemini");
+
+  const flow = getProvider("flow");
+  assert.equal(flow.name, "flow");
+  assert.equal(flow.displayName, "Google Flow");
 });
 
 test("getProvider falls back to default when name is empty", () => {
@@ -45,4 +49,5 @@ test("resolveDefaultProviderName respects valid env values, falls back otherwise
   assert.equal(resolveDefaultProviderName("not-a-real-provider"), DEFAULT_PROVIDER);
   assert.equal(resolveDefaultProviderName("gemini"), "gemini");
   assert.equal(resolveDefaultProviderName("CHATGPT"), "chatgpt");
+  assert.equal(resolveDefaultProviderName("FLOW"), "flow");
 });

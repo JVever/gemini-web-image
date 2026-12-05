@@ -19,6 +19,20 @@ export async function runGenerate(options = {}) {
   const { provider } = config;
   const outputDir = path.resolve(options.out || "outputs");
 
+  const genOptions = {
+    project: options.project,
+    projectUrl: options.projectUrl,
+    model: options.model,
+    aspectRatio: options.aspectRatio,
+    count: options.count,
+    resolution: options.resolution,
+    refs: options.refs,
+  };
+
+  if (typeof provider.validateOptions === "function") {
+    provider.validateOptions(genOptions, config.siteProfile);
+  }
+
   const headless = options.headless ?? config.headless;
   const { context, page } = await launchBrowser(config, { headless });
 
@@ -40,13 +54,14 @@ export async function runGenerate(options = {}) {
       loggedIn = true;
     }
 
-    await provider.prepareForGeneration(page, config.siteProfile);
-    const { beforeImages } = await provider.submitPrompt(page, config.siteProfile, prompt);
+    const prepareMeta = (await provider.prepareForGeneration(page, config.siteProfile, genOptions)) || {};
+    const submitResult = await provider.submitPrompt(page, config.siteProfile, prompt, genOptions);
 
     const newImages = await provider.waitForResults(page, config.siteProfile, {
-      beforeImages,
+      ...submitResult,
       timeoutMs: config.timeoutMs,
       pollIntervalMs: config.pollIntervalMs,
+      ...genOptions,
     });
 
     const images = await provider.persistImages(
@@ -55,13 +70,15 @@ export async function runGenerate(options = {}) {
       {
         downloadDirs: [config.downloadsDir, config.userDownloadsDir],
         downloadsDir: config.downloadsDir,
+        ...prepareMeta,
+        ...genOptions,
       },
       prompt,
       newImages,
       outputDir,
     );
 
-    return {
+    const result = {
       success: true,
       provider: provider.name,
       prompt,
@@ -69,6 +86,12 @@ export async function runGenerate(options = {}) {
       outputDir,
       images,
     };
+
+    if (Object.keys(prepareMeta).length > 0) {
+      result.meta = prepareMeta;
+    }
+
+    return result;
   } catch (error) {
     const screenshot = await provider.captureFailureScreenshot(page, config.screenshotsDir);
     if (error instanceof CliError && screenshot) {

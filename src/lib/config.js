@@ -106,6 +106,7 @@ export async function loadRuntimeConfig(argvOptions = {}) {
     timeoutMs: Number(argvOptions.timeoutMs || process.env.WEB_IMAGE_TIMEOUT_MS || 180000),
     pollIntervalMs: 1500,
     headless,
+    cdpUrl: argvOptions.cdpUrl || process.env.WEB_IMAGE_CDP_URL || null,
     legacyRuntimeRoot: legacyRuntimeExists ? legacyRuntimeRoot : null,
   };
 }

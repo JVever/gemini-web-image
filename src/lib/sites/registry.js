@@ -5,12 +5,14 @@
 import { CliError } from "../errors.js";
 import { geminiProvider } from "./gemini.js";
 import { chatgptProvider } from "./chatgpt.js";
+import { flowProvider } from "./flow.js";
 
 export const DEFAULT_PROVIDER = "chatgpt";
 
 const PROVIDERS = new Map([
   [chatgptProvider.name, chatgptProvider],
   [geminiProvider.name, geminiProvider],
+  [flowProvider.name, flowProvider],
 ]);
 
 export function listProviders() {

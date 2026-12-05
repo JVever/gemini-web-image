@@ -90,7 +90,7 @@ test("doctor errors on an unknown provider", () => {
   assert.equal(payload.error.code, "UNKNOWN_PROVIDER");
 });
 
-test("--help mentions both providers", () => {
+test("--help mentions all providers and flow options", () => {
   const result = spawnSync(
     "node",
     ["./bin/web-image.js", "--help"],
@@ -103,8 +103,67 @@ test("--help mentions both providers", () => {
   assert.equal(result.status, 0);
   assert.match(result.stdout, /chatgpt/);
   assert.match(result.stdout, /gemini/);
+  assert.match(result.stdout, /flow/);
   assert.match(result.stdout, /--provider/);
+  assert.match(result.stdout, /--project/);
+  assert.match(result.stdout, /--resolution/);
+  assert.match(result.stdout, /--count/);
+  assert.match(result.stdout, /--aspect-ratio/);
+  assert.match(result.stdout, /--model/);
+  assert.match(result.stdout, /--ref/);
   assert.match(result.stdout, /--login-timeout-ms/);
+});
+
+test("gen --provider flow rejects invalid resolution before launching browser", () => {
+  const result = spawnSync(
+    "node",
+    [
+      "./bin/web-image.js",
+      "gen",
+      "--provider",
+      "flow",
+      "--prompt",
+      "hello",
+      "--resolution",
+      "8k",
+      "--json",
+    ],
+    {
+      cwd: projectRoot,
+      encoding: "utf8",
+    },
+  );
+
+  assert.equal(result.status, 1);
+  const payload = JSON.parse(result.stdout);
+  assert.equal(payload.success, false);
+  assert.equal(payload.error.code, "INVALID_OPTION");
+});
+
+test("gen --provider flow rejects missing --ref file before launching browser", () => {
+  const result = spawnSync(
+    "node",
+    [
+      "./bin/web-image.js",
+      "gen",
+      "--provider",
+      "flow",
+      "--prompt",
+      "hello",
+      "--ref",
+      "/definitely/not/a/real-ref-image.png",
+      "--json",
+    ],
+    {
+      cwd: projectRoot,
+      encoding: "utf8",
+    },
+  );
+
+  assert.equal(result.status, 1);
+  const payload = JSON.parse(result.stdout);
+  assert.equal(payload.success, false);
+  assert.equal(payload.error.code, "REF_NOT_FOUND");
 });
 
 test("gen rejects --login-timeout-ms before launching browser when prompt is missing", () => {

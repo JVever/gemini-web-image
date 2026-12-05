@@ -29,7 +29,7 @@ Only mention `npm run install:local` as an optional convenience step.
 1. Create `src/lib/sites/<name>.js` exporting a provider object that satisfies the contract in `docs/TECHNICAL_PLAN.md` → "Site Provider Interface".
 2. Create `config/sites/<name>.json` with selector candidates and any provider-specific knobs (e.g. `promptTemplate`).
 3. Register the provider in `src/lib/sites/registry.js` (add to the `PROVIDERS` map).
-4. Document it in `README.md` and `skills/web-image/SKILL.md`.
+4. Document it in `README.md` and `skills/browser-image-generator/SKILL.md`.
 5. Add a smoke test mirroring `tests/sites-chatgpt.test.js`.
 
 No core command code (`src/cli.js`, `src/commands/*.js`) should need changes.

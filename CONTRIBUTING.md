@@ -5,7 +5,7 @@ Thanks for contributing to `web-image`.
 ## Project Shape
 
 - official distribution: GitHub repository
-- product boundary: skill repository (`jvever-web-image`)
+- product boundary: skill repository (`jvever-browser-image-generator`)
 - implementation boundary: repo-local `web-image` CLI
 - official support target: macOS
 - Linux and Windows: best-effort only

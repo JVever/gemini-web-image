@@ -12,6 +12,7 @@
 |---|---|---|
 | `chatgpt` | default | https://chatgpt.com/ |
 | `gemini` | supported | https://gemini.google.com/image-gen |
+| `flow` | supported | https://flow.google.com/ |
 
 Switch with `--provider <name>` on `login`, `doctor`, and `gen`. `doctor --all-providers` reports every registered provider in one call.
 
@@ -41,8 +42,8 @@ Login state lives under `~/.web-image/profiles/<provider>/` and is reused by fut
 If a user wants to log in without generating yet:
 
 ```bash
-node "$HOME/Code/18-My_Skills/05-gemini-web-image/bin/web-image.js" login --provider chatgpt   # or gemini
-node "$HOME/Code/18-My_Skills/05-gemini-web-image/bin/web-image.js" doctor --provider chatgpt --json
+node "$HOME/Code/18-My_Skills/05-gemini-web-image/bin/web-image.js" login --provider chatgpt   # or gemini / flow
+node "$HOME/Code/18-My_Skills/05-gemini-web-image/bin/web-image.js" doctor --provider flow --json
 ```
 
 `login` opens the browser, polls until login is detected, and exits. No terminal Enter required.
@@ -52,7 +53,19 @@ node "$HOME/Code/18-My_Skills/05-gemini-web-image/bin/web-image.js" doctor --pro
 ```bash
 node "$HOME/Code/18-My_Skills/05-gemini-web-image/bin/web-image.js" gen --prompt "..." --out /absolute/output/dir --json
 node "$HOME/Code/18-My_Skills/05-gemini-web-image/bin/web-image.js" gen --provider gemini --prompt "..." --out /abs/dir --json
+node "$HOME/Code/18-My_Skills/05-gemini-web-image/bin/web-image.js" gen --provider flow --project "Onboarding Hero Assets" --model nano-banana-pro --aspect-ratio 3:4 --count 4 --resolution 4k --prompt "..." --out /abs/dir --json
 ```
+
+Additional flags supported by `--provider flow`:
+
+- `--project "<name>"` — reuse a Flow project by exact name or create & rename it (default: `CLI-AutoGen`)
+- `--project-url "<url>"` — open a specific Flow project URL directly
+- `--model, -m <name>` — `nano-banana-pro` (default), `nano-banana-2.1`, `nano-banana-2-lite`
+- `--aspect-ratio, -a <ratio>` — `3:4`, `9:16`, `16:9`, `1:1`, `2:3`, `3:2`, `4:3`, `4:5`, `5:4`, `21:9`, `4:1`, `8:1`, `1:4`, `1:8`
+- `--count, -n <1-4>` — outputs per generation (default: `4`)
+- `--resolution, -r <1k|2k|4k>` — `1k` (default, parallel `=s0` fetch) or `2k` / `4k` (per-image Flow upscale download)
+- `--ref <path>` — attach a local reference image (repeatable)
+- `--cdp-url <url>` — optional fallback to attach to an existing Chrome CDP endpoint instead of the dedicated profile
 
 If the prompt already exists in a file, prefer reading the file and passing the real prompt instead of rewriting it.
 
@@ -108,7 +121,7 @@ Typical `gen --json` result:
 }
 ```
 
-`captureMethod` is `page-download` for Gemini's full-size export path, `page-fetch` for ChatGPT's in-page fetch path.
+`captureMethod` is `page-download` for Gemini's full-size export path, `page-fetch` for ChatGPT's in-page fetch path, `flow-s0-fetch` for Google Flow 1K original fetch, and `flow-2k-upscale-download` / `flow-4k-upscale-download` for Google Flow 2K/4K upscaled exports.
 
 ## Common Failure Patterns
 

@@ -1,0 +1,125 @@
+{
+  "name": "google-flow",
+  "url": "https://flow.google.com/",
+  "defaultProjectName": "CLI-AutoGen",
+  "defaultModel": "nano-banana-pro",
+  "defaultCount": 4,
+  "defaultResolution": "1k",
+  "upscaleTimeoutMs": 120000,
+  "generationTimeoutMs": 180000,
+  "minimumImageSize": 100,
+  "signInSelectors": [
+    "button:has-text(\"登录\")",
+    "a:has-text(\"登录\")",
+    "button:has-text(\"Sign in\")",
+    "a:has-text(\"Sign in\")",
+    "button:has-text(\"Get started\")",
+    "a:has-text(\"Get started\")",
+    "button:has-text(\"立即体验\")"
+  ],
+  "loggedInSelectors": [
+    "button:has-text(\"新建项目\")",
+    "button:has-text(\"New project\")",
+    "button[aria-label=\"新建项目\"]",
+    "button[aria-label=\"New project\"]",
+    "button[aria-label=\"设置触发器\"]",
+    "button[aria-label=\"Flow 智能体\"]",
+    "button[aria-label=\"Flow Agent\"]",
+    "[role=\"textbox\"][aria-label*=\"您希望创作什么\"]",
+    "[role=\"textbox\"][aria-label*=\"What would you like to create\" i]",
+    "button[aria-label=\"更多项目选项\"]",
+    "button[aria-label*=\"More project options\" i]"
+  ],
+  "newProjectButtonSelectors": [
+    "button:has-text(\"新建项目\")",
+    "button:has-text(\"New project\")",
+    "button[aria-label=\"新建项目\"]",
+    "button[aria-label=\"New project\"]"
+  ],
+  "projectTitleHeadingSelectors": [
+    "nav h1",
+    "[role=\"navigation\"] h1",
+    "h1"
+  ],
+  "projectTitleInputSelectors": [
+    "nav [role=\"textbox\"]",
+    "nav input",
+    "[role=\"navigation\"] [role=\"textbox\"]",
+    "[role=\"navigation\"] input",
+    "input[aria-label*=\"可编辑文本\"]",
+    "[role=\"textbox\"][aria-label*=\"可编辑文本\"]",
+    "input[aria-label*=\"Editable text\" i]",
+    "[role=\"textbox\"][aria-label*=\"Editable text\" i]"
+  ],
+  "agentPanelCloseSelectors": [
+    "button[aria-label=\"关闭\"]:has-text(\"right_panel_close\")",
+    "button:has-text(\"right_panel_close\")",
+    "button[aria-label=\"Close\"]:has-text(\"right_panel_close\")"
+  ],
+  "agentToggleSelectors": [
+    "button[aria-label=\"Flow 智能体\"]",
+    "button[aria-label=\"Flow Agent\"]",
+    "button:has-text(\"Flow 智能体\")",
+    "button:has-text(\"Flow Agent\")"
+  ],
+  "settingsTriggerSelectors": [
+    "button[aria-label=\"设置触发器\"]",
+    "button[aria-label*=\"Settings trigger\" i]",
+    "button[aria-label*=\"Generation settings\" i]",
+    "button[aria-label*=\"模型设置\"]"
+  ],
+  "imageModeRadioSelectors": [
+    "[role=\"radio\"]:has-text(\"图片\")",
+    "[role=\"radio\"][aria-label=\"图片\"]",
+    "[role=\"radio\"]:has-text(\"Image\")",
+    "[role=\"radio\"][aria-label=\"Image\"]"
+  ],
+  "modelButtonSelectors": [
+    "button[aria-label=\"选择模型系列\"]",
+    "button[aria-label*=\"Select model\" i]",
+    "button[aria-label*=\"Model\" i][aria-haspopup=\"menu\"]",
+    "button[aria-haspopup=\"menu\"]:has-text(\"Nano Banana\")"
+  ],
+  "aspectRatioButtonSelectors": [
+    "button[aria-label^=\"宽高比\"]",
+    "button[aria-label^=\"Aspect ratio\" i]",
+    "button[aria-haspopup=\"menu\"]:has-text(\":\")"
+  ],
+  "addAssetButtonSelectors": [
+    "button[aria-label=\"在提示框中添加素材\"]",
+    "button[aria-label*=\"Add asset\" i]",
+    "button[aria-label*=\"Add ingredient\" i]"
+  ],
+  "uploadMediaButtonSelectors": [
+    "button:has-text(\"上传媒体\")",
+    "button:has-text(\"Upload media\")",
+    "button:has-text(\"Upload\")",
+    "button[aria-label*=\"上传媒体\"]",
+    "button[aria-label*=\"Upload media\" i]"
+  ],
+  "promptInputSelectors": [
+    "[role=\"textbox\"][aria-label*=\"您希望创作什么\"]",
+    "[role=\"textbox\"][aria-label*=\"What would you like to create\" i]",
+    "[role=\"textbox\"][aria-label*=\"描述\"]",
+    "[role=\"textbox\"][contenteditable=\"true\"]",
+    "textarea"
+  ],
+  "generateButtonSelectors": [
+    "button[aria-label=\"开始生成\"]",
+    "button[aria-label=\"Create\"]",
+    "button[aria-label=\"Generate\"]",
+    "button[type=\"submit\"]:has-text(\"arrow_forward\")",
+    "button:has-text(\"开始生成\")"
+  ],
+  "downloadMenuButtonSelectors": [
+    "button[aria-label=\"下载媒体内容\"]",
+    "button[aria-label*=\"Download media\" i]",
+    "button[aria-label*=\"Download\" i][aria-haspopup=\"menu\"]",
+    "button[aria-haspopup=\"menu\"]:has-text(\"download\")"
+  ],
+  "editorBackButtonSelectors": [
+    "button[aria-label*=\"返回按钮\"]",
+    "button[aria-label=\"返回\"]",
+    "button[aria-label*=\"Back\" i]"
+  ]
+}
